@@ -13,6 +13,7 @@ Backup
    setup-local-storage
    native-backup
    retention-lock
+   backup-completed-event
    examples
    specification
 
