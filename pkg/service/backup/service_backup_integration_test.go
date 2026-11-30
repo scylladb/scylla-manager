@@ -96,11 +96,17 @@ func newBackupTestHelper(t *testing.T, session gocqlx.Session, config backup.Con
 
 func newBackupTestHelperWithUser(t *testing.T, session gocqlx.Session, config backup.Config, location backupspec.Location, clientConf *scyllaclient.Config, user, pass string) *backupTestHelper {
 	t.Helper()
+	return newBackupTestHelperWithLogger(t, session, config, location, clientConf, user, pass, log.NewDevelopmentWithLevel(zapcore.InfoLevel))
+}
+
+func newBackupTestHelperWithLogger(t *testing.T, session gocqlx.Session, config backup.Config, location backupspec.Location, clientConf *scyllaclient.Config,
+	user, pass string, logger log.Logger,
+) *backupTestHelper {
+	t.Helper()
 
 	InitBucket(t, location.Path)
 
 	clusterID := uuid.MustRandom()
-	logger := log.NewDevelopmentWithLevel(zapcore.InfoLevel)
 
 	hrt := NewHackableRoundTripper(scyllaclient.DefaultTransport())
 	client := newTestClient(t, hrt, logger.Named("client"), clientConf)

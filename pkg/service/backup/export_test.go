@@ -51,3 +51,5 @@ func (t Target) Hosts() []string {
 }
 
 var RetentionLockUntil = retentionLockUntil
+
+const EventMaxSize = eventMaxSize
