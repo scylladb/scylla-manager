@@ -1022,6 +1022,10 @@ func (s *Service) Backup(ctx context.Context, clusterID, taskID, runID uuid.UUID
 		}
 	}
 
+	if !target.PurgeOnly {
+		w.logBackupCompleted(ctx, hi)
+	}
+
 	return nil
 }
 
