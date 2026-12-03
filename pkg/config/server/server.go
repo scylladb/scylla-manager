@@ -69,7 +69,7 @@ type Config struct {
 
 func DefaultConfig() Config {
 	return Config{
-		TLSVersion: config.TLSv12,
+		TLSVersion: config.TLSv13,
 		Prometheus: ":5090",
 		Debug:      "127.0.0.1:5112",
 		Logger:     DefaultLogConfig(),
