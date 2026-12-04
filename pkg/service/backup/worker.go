@@ -13,6 +13,7 @@ import (
 	"github.com/scylladb/scylla-manager/v3/pkg/metrics"
 	"github.com/scylladb/scylla-manager/v3/pkg/scyllaclient"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/configcache"
+	"github.com/scylladb/scylla-manager/v3/pkg/smevent"
 	"github.com/scylladb/scylla-manager/v3/pkg/util/parallel"
 
 	"github.com/scylladb/scylla-manager/v3/pkg/util/uuid"
@@ -80,8 +81,9 @@ type workerTools struct {
 type worker struct {
 	workerTools
 
-	PrevStage Stage
-	Metrics   metrics.BackupMetrics
+	PrevStage   Stage
+	EventLogger smevent.EventLogger
+	Metrics     metrics.BackupMetrics
 	// TaskMetrics aggregates per table progress into per task metrics.
 	TaskMetrics      *taskMetricsAggregator
 	Units            []Unit
