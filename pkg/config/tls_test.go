@@ -150,7 +150,7 @@ func TestTLSConfigHTTPServer(t *testing.T) {
 				go func() { errCh <- srv.ServeTLS(l, "", "") }()
 				defer srv.Close()
 
-				client := &http.Client{Transport: &http.Transport{
+				client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{
 					TLSClientConfig:   &tls.Config{InsecureSkipVerify: true},
 					ForceAttemptHTTP2: true,
 				}}
