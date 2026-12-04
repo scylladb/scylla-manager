@@ -52,6 +52,13 @@ http: 127.0.0.1:5080
 #    initial:
 #    thereafter:
 
+# Events configuration.
+# Events are structured JSON log lines meant to be consumed programmatically,
+# see the Events page in the documentation. They are always printed to stderr,
+# regardless of the logger configuration.
+#events:
+#  enabled: false
+
 # Scylla Manager database, used to store management data.
 #database:
 #  hosts:
