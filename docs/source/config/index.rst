@@ -35,7 +35,11 @@ TLS 1.3 only, with key exchange restricted to P-384 and the SecP384r1MLKEM1024 p
 TLS 1.3 cipher suites are not configurable in Go, and clients usually negotiate ``TLS_AES_128_GCM_SHA256``.
 
 ``tls_version: TLSv1.2`` is a compatibility setting. It also accepts TLS 1.2 with the ECDHE AES-GCM and
-ChaCha20-Poly1305 cipher suites, and Go's default key exchanges (for example X25519 and P-256).
+ChaCha20-Poly1305 cipher suites, and Go's default key exchanges (for example P-256).
+In FIPS mode, ChaCha20-Poly1305 and plain X25519 are not available.
+
+When ``tls_cert_file`` is not set, the generated self-signed certificate uses an ECDSA P-384 key.
+Clients that accept only P-256 certificates need ``tls_cert_file`` with a certificate they support.
 
 ScyllaDB Manager connects to agents with TLS 1.3 and P-384 key exchange,
 regardless of the agent's ``tls_version``.
