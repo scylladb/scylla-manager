@@ -941,7 +941,11 @@ func (s *Service) Backup(ctx context.Context, clusterID, taskID, runID uuid.UUID
 			return w.Upload(ctx, hi, target.UploadParallel)
 		},
 		StageMoveManifest: func() error {
-			return w.MoveManifest(ctx, hi)
+			if err := w.MoveManifest(ctx, hi); err != nil {
+				return err
+			}
+			w.logManifestsUploaded(ctx, hi)
+			return nil
 		},
 		StageRetentionLock: func() error {
 			if slices.Contains([]RetentionLockMode{
