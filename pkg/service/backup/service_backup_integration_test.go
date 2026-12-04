@@ -89,6 +89,7 @@ type backupTestHelper struct {
 	service    *backup.Service
 	location   backupspec.Location
 	metricsReg *prometheus.Registry
+	events     *LockedBuffer
 }
 
 func newBackupTestHelper(t *testing.T, session gocqlx.Session, config backup.Config, location backupspec.Location, clientConf *scyllaclient.Config) *backupTestHelper {
@@ -108,7 +109,8 @@ func newBackupTestHelperWithUser(t *testing.T, session gocqlx.Session, config ba
 	// Per-helper registry allowing to verify metrics behavior during test execution
 	metricsReg := prometheus.NewPedanticRegistry()
 	backupMetrics := metrics.NewBackupMetrics().MustRegisterWith(metricsReg)
-	service := newTestServiceWithUser(t, session, client, config, backupMetrics, logger, smevent.NopEventLogger, clusterID, user, pass)
+	eventLogger, events := NewBufferLogger()
+	service := newTestServiceWithUser(t, session, client, config, backupMetrics, logger, smevent.EventLogger(eventLogger), clusterID, user, pass)
 	cHelper := &CommonTestHelper{
 		Session:   session,
 		Hrt:       hrt,
@@ -131,6 +133,7 @@ func newBackupTestHelperWithUser(t *testing.T, session gocqlx.Session, config ba
 		service:    service,
 		location:   location,
 		metricsReg: metricsReg,
+		events:     events,
 	}
 }
 
