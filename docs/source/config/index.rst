@@ -15,16 +15,32 @@ FIPS 140-3
 ==========
 
 ScyllaDB Manager binaries are built with the NIST-certified Go Cryptographic Module (``GOFIPS140=v1.0.0``)
-and start in FIPS 140-3 mode by default. TLS is limited to FIPS-approved protocol versions, key exchanges,
-cipher suites and certificates (for example, RSA keys shorter than 2048 bits are rejected).
+and start in FIPS 140-3 mode by default. The ``Using config`` startup log line reports ``fips140``.
+
+In FIPS mode, wherever a certificate chain is verified, certificates with RSA keys shorter than 2048 bits
+or SHA-1 signatures are rejected, including CA certificates higher in the chain.
+This affects TLS connections to object storage (backup and restore) and client certificates
+sent to the ScyllaDB Manager server when ``tls_ca_file`` is set.
+Certificates that ScyllaDB Manager and ScyllaDB Manager Agent serve are not affected.
+TLS 1.2 peers must also support Extended Master Secret.
+
 To opt out at runtime, set the ``GODEBUG=fips140=off`` environment variable.
+``GODEBUG=fips140ems=0`` drops only the Extended Master Secret requirement and keeps FIPS mode on.
 
 TLS
 ===
 
-HTTPS of ScyllaDB Manager and ScyllaDB Manager Agent defaults to TLS 1.3 (``tls_version: TLSv1.3``).
-Key exchange is restricted to P-384 and the SecP384r1MLKEM1024 post-quantum hybrid.
-With ``tls_version: TLSv1.2``, TLS 1.2 connections are restricted to the ECDHE AES-256-GCM-SHA384 cipher suites.
+HTTPS of ScyllaDB Manager and ScyllaDB Manager Agent defaults to ``tls_version: TLSv1.3``:
+TLS 1.3 only, with key exchange restricted to P-384 and the SecP384r1MLKEM1024 post-quantum hybrid.
+TLS 1.3 cipher suites are not configurable in Go, and clients usually negotiate ``TLS_AES_128_GCM_SHA256``.
 
-.. note:: Upgrade compatibility: clients that support only P-256 or X25519 key exchange,
-   or only the AES-128-GCM and ChaCha20-Poly1305 TLS 1.2 cipher suites, can no longer connect.
+``tls_version: TLSv1.2`` is a compatibility setting. It also accepts TLS 1.2 with the ECDHE AES-GCM and
+ChaCha20-Poly1305 cipher suites, and Go's default key exchanges (for example X25519 and P-256).
+
+ScyllaDB Manager connects to agents with TLS 1.3 and P-384 key exchange,
+regardless of the agent's ``tls_version``.
+
+.. note:: Upgrade compatibility: with the default ``tls_version``, clients that support only TLS 1.2,
+   or only P-256 or X25519 key exchange, can no longer connect. Set ``tls_version: TLSv1.2`` for them.
+   An agent behind a proxy or load balancer that supports only TLS 1.2 can no longer be reached by
+   ScyllaDB Manager, even with ``tls_version: TLSv1.2`` on the agent.

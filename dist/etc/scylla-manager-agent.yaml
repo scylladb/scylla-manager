@@ -15,17 +15,18 @@
 
 # Version of TLS protocol and cipher suites to use with HTTPS.
 # The supported versions are: TLSv1.3, TLSv1.2.
-# The version is a minimum: TLS 1.3 is negotiated whenever the client supports it.
-# TLS 1.2 connections are restricted to the following cipher suites:
-# ECDHE-ECDSA-WITH-AES-256-GCM-SHA384, ECDHE-RSA-WITH-AES-256-GCM-SHA384.
-# TLS 1.3 cipher suites are not configurable, TLS-AES-128-GCM-SHA256 may be used.
-# Key exchange is restricted to P-384 and the SecP384r1MLKEM1024 post-quantum
-# hybrid.
+# TLSv1.3 (default) accepts only TLS 1.3 with P-384 or SecP384r1MLKEM1024
+# post-quantum hybrid key exchange. TLS 1.3 cipher suites are not configurable,
+# clients usually negotiate TLS-AES-128-GCM-SHA256.
+# TLSv1.2 is a compatibility setting: it also accepts TLS 1.2 with ECDHE
+# AES-GCM and ChaCha20-Poly1305 cipher suites, and Go's default key exchanges.
+# Scylla Manager connects to agents with TLS 1.3 and P-384 key exchange
+# regardless of this setting.
 #tls_version: TLSv1.3
 
 # TLS certificate and key files to use with HTTPS. The files must contain PEM
 # encoded data. If not set a self-signed certificate will be generated,
-# the certificate is valid for 1 year after start and uses EC P256 private key.
+# the certificate is valid for 1 year after start and uses an EC P-384 private key.
 #tls_cert_file:
 #tls_key_file:
 
