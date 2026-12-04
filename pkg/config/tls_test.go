@@ -3,13 +3,17 @@
 package config
 
 import (
+	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/rsa"
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
 	"math/big"
+	"net"
+	"net/http"
 	"testing"
 	"time"
 
@@ -111,4 +115,88 @@ func TestTLSConfigHandshake(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestTLSConfigHTTPServer starts a real HTTPS server for every TLS version and certificate type.
+// net/http validates the TLS config for HTTP/2 only in ServeTLS, so tls.Listen alone is not enough.
+func TestTLSConfigHTTPServer(t *testing.T) {
+	t.Parallel()
+
+	certs := map[string]tls.Certificate{
+		"ecdsa-p384": selfSigned(t, mustECDSA(t, elliptic.P384())),
+		"ecdsa-p256": selfSigned(t, mustECDSA(t, elliptic.P256())),
+		"rsa-2048":   selfSigned(t, mustRSA(t, 2048)),
+	}
+
+	for _, v := range []TLSVersion{TLSv13, TLSv12} {
+		for name, cert := range certs {
+			t.Run(fmt.Sprintf("%s_%s", v, name), func(t *testing.T) {
+				t.Parallel()
+
+				cfg := v.TLSConfig()
+				cfg.Certificates = []tls.Certificate{cert}
+				srv := &http.Server{
+					Handler:           http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {}),
+					TLSConfig:         cfg,
+					ReadHeaderTimeout: time.Second,
+				}
+				l, err := net.Listen("tcp", "127.0.0.1:0")
+				if err != nil {
+					t.Fatal(err)
+				}
+				errCh := make(chan error, 1)
+				go func() { errCh <- srv.ServeTLS(l, "", "") }()
+				defer srv.Close()
+
+				client := &http.Client{Transport: &http.Transport{
+					TLSClientConfig:   &tls.Config{InsecureSkipVerify: true},
+					ForceAttemptHTTP2: true,
+				}}
+				resp, err := client.Get("https://" + l.Addr().String())
+				if err != nil {
+					select {
+					case serveErr := <-errCh:
+						t.Fatalf("server did not start: %v", serveErr)
+					default:
+					}
+					t.Fatal(err)
+				}
+				resp.Body.Close()
+				if resp.TLS.Version != tls.VersionTLS13 {
+					t.Errorf("version = %x, expected TLS 1.3", resp.TLS.Version)
+				}
+				if resp.ProtoMajor != 2 {
+					t.Errorf("proto = %s, expected HTTP/2", resp.Proto)
+				}
+			})
+		}
+	}
+}
+
+func mustECDSA(t *testing.T, c elliptic.Curve) crypto.Signer {
+	t.Helper()
+	k, err := ecdsa.GenerateKey(c, rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
+}
+
+func mustRSA(t *testing.T, bits int) crypto.Signer {
+	t.Helper()
+	k, err := rsa.GenerateKey(rand.Reader, bits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
+}
+
+func selfSigned(t *testing.T, key crypto.Signer) tls.Certificate {
+	t.Helper()
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), NotAfter: timeutc.Now().Add(time.Hour)}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, key.Public(), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key}
 }
