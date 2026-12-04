@@ -64,10 +64,12 @@ func TestTLSConfigHandshake(t *testing.T) {
 		{Version: TLSv13, Client: &tls.Config{CurvePreferences: []tls.CurveID{tls.CurveP384}}, ExpVersion: tls.VersionTLS13, ExpCurveID: tls.CurveP384},
 		{Version: TLSv13, Client: &tls.Config{CurvePreferences: []tls.CurveID{tls.CurveP256}}, Fail: true},
 		{Version: TLSv13, Client: &tls.Config{MaxVersion: tls.VersionTLS12}, Fail: true},
-		// TLSv1.2 is only a floor, TLS 1.3 suites are not configurable in Go.
-		{Version: TLSv12, Client: &tls.Config{}, ExpVersion: tls.VersionTLS13, ExpCurveID: tls.SecP384r1MLKEM1024},
-		{Version: TLSv12, Client: &tls.Config{MaxVersion: tls.VersionTLS12}, ExpVersion: tls.VersionTLS12, ExpCurveID: tls.CurveP384, ExpCipherID: tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384},
-		{Version: TLSv12, Client: &tls.Config{MaxVersion: tls.VersionTLS12, CipherSuites: []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256}}, Fail: true},
+		// TLSv1.2 is the compatibility profile: Go default key exchanges and the previous TLS 1.2 suites.
+		{Version: TLSv12, Client: &tls.Config{}, ExpVersion: tls.VersionTLS13, ExpCurveID: tls.X25519MLKEM768},
+		{Version: TLSv12, Client: &tls.Config{CurvePreferences: []tls.CurveID{tls.CurveP256}}, ExpVersion: tls.VersionTLS13, ExpCurveID: tls.CurveP256},
+		{Version: TLSv12, Client: &tls.Config{MaxVersion: tls.VersionTLS12}, ExpVersion: tls.VersionTLS12}, // curve depends on FIPS mode
+		{Version: TLSv12, Client: &tls.Config{MaxVersion: tls.VersionTLS12, CipherSuites: []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256}}, ExpVersion: tls.VersionTLS12, ExpCipherID: tls.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256},
+		{Version: TLSv12, Client: &tls.Config{MaxVersion: tls.VersionTLS12, CipherSuites: []uint16{tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384}, CurvePreferences: []tls.CurveID{tls.CurveP384}}, ExpVersion: tls.VersionTLS12, ExpCurveID: tls.CurveP384, ExpCipherID: tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384},
 	}
 
 	for i := range table {
@@ -107,7 +109,7 @@ func TestTLSConfigHandshake(t *testing.T) {
 				t.Fatal(err)
 			}
 			s := cli.ConnectionState()
-			if s.Version != test.ExpVersion || s.CurveID != test.ExpCurveID {
+			if s.Version != test.ExpVersion || (test.ExpCurveID != 0 && s.CurveID != test.ExpCurveID) {
 				t.Fatalf("got version %x curve %s, expected %x %s", s.Version, s.CurveID, test.ExpVersion, test.ExpCurveID)
 			}
 			if test.ExpCipherID != 0 && s.CipherSuite != test.ExpCipherID {
