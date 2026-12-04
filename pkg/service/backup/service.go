@@ -28,6 +28,7 @@ import (
 	"github.com/scylladb/scylla-manager/v3/pkg/service/cluster"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/configcache"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/scheduler"
+	"github.com/scylladb/scylla-manager/v3/pkg/smevent"
 	"github.com/scylladb/scylla-manager/v3/pkg/util"
 	"github.com/scylladb/scylla-manager/v3/pkg/util/inexlist/dcfilter"
 	"github.com/scylladb/scylla-manager/v3/pkg/util/inexlist/ksfilter"
@@ -57,13 +58,14 @@ type Service struct {
 	alternatorClient cluster.AlternatorClientFunc
 	configCache      configcache.ConfigCacher
 	logger           log.Logger
+	eventLogger      smevent.EventLogger
 
 	dth deduplicateTestHooks
 }
 
 func NewService(session gocqlx.Session, config Config, metrics metrics.BackupMetrics, clusterName cluster.NameFunc,
 	scyllaClient scyllaclient.ProviderFunc, clusterSession cluster.SessionFunc, alternatorClient cluster.AlternatorClientFunc,
-	configCache configcache.ConfigCacher, logger log.Logger,
+	configCache configcache.ConfigCacher, logger log.Logger, eventLogger smevent.EventLogger,
 ) (*Service, error) {
 	if session.Session == nil || session.Closed() {
 		return nil, errors.New("invalid session")
@@ -91,6 +93,7 @@ func NewService(session gocqlx.Session, config Config, metrics metrics.BackupMet
 		alternatorClient: alternatorClient,
 		configCache:      configCache,
 		logger:           logger,
+		eventLogger:      eventLogger,
 	}, nil
 }
 
@@ -882,6 +885,7 @@ func (s *Service) Backup(ctx context.Context, clusterID, taskID, runID uuid.UUID
 			RetentionLockMode: target.RetentionLockMode,
 		},
 		PrevStage:            run.Stage,
+		EventLogger:          s.eventLogger,
 		Metrics:              s.metrics,
 		TaskMetrics:          newTaskMetricsAggregator(clusterID, taskID, s.metrics),
 		Units:                run.Units,

@@ -47,6 +47,7 @@ import (
 	"github.com/scylladb/scylla-manager/v3/pkg/schema/table"
 	"github.com/scylladb/scylla-manager/v3/pkg/scyllaclient"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/backup"
+	"github.com/scylladb/scylla-manager/v3/pkg/smevent"
 	. "github.com/scylladb/scylla-manager/v3/pkg/testutils"
 	. "github.com/scylladb/scylla-manager/v3/pkg/testutils/db"
 	. "github.com/scylladb/scylla-manager/v3/pkg/testutils/testconfig"
@@ -107,7 +108,7 @@ func newBackupTestHelperWithUser(t *testing.T, session gocqlx.Session, config ba
 	// Per-helper registry allowing to verify metrics behavior during test execution
 	metricsReg := prometheus.NewPedanticRegistry()
 	backupMetrics := metrics.NewBackupMetrics().MustRegisterWith(metricsReg)
-	service := newTestServiceWithUser(t, session, client, config, backupMetrics, logger, clusterID, user, pass)
+	service := newTestServiceWithUser(t, session, client, config, backupMetrics, logger, smevent.NopEventLogger, clusterID, user, pass)
 	cHelper := &CommonTestHelper{
 		Session:   session,
 		Hrt:       hrt,
@@ -182,7 +183,7 @@ func newTestClient(t *testing.T, hrt *HackableRoundTripper, logger log.Logger, c
 }
 
 func newTestServiceWithUser(t *testing.T, session gocqlx.Session, client *scyllaclient.Client, c backup.Config,
-	backupMetrics metrics.BackupMetrics, logger log.Logger, clusterID uuid.UUID, user, pass string,
+	backupMetrics metrics.BackupMetrics, logger log.Logger, eventLogger smevent.EventLogger, clusterID uuid.UUID, user, pass string,
 ) *backup.Service {
 	t.Helper()
 
@@ -210,6 +211,7 @@ func newTestServiceWithUser(t *testing.T, session gocqlx.Session, client *scylla
 		},
 		NewTestConfigCacheSvc(t, clusterID, client.Config().Hosts),
 		logger.Named("backup"),
+		eventLogger,
 	)
 	if err != nil {
 		t.Fatal(err)
