@@ -16,13 +16,13 @@ import (
 	"github.com/scylladb/scylla-manager/v3/pkg/util/timeutc"
 )
 
-// GenerateSelfSignedCertificate generates a P256 certificate that can be used
+// GenerateSelfSignedCertificate generates a P-384 (ECDSA-SHA384) certificate that can be used
 // to start an HTTPS server.
 // The certificate is valid for a year after it's generated.
 func GenerateSelfSignedCertificate(hosts []string) (tls.Certificate, error) {
 	var cert tls.Certificate
 
-	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	priv, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	if err != nil {
 		return cert, err
 	}

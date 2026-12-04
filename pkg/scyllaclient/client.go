@@ -17,6 +17,7 @@ import (
 	"github.com/scylladb/go-log"
 
 	"github.com/scylladb/scylla-manager/v3/pkg/auth"
+	"github.com/scylladb/scylla-manager/v3/pkg/config"
 	"github.com/scylladb/scylla-manager/v3/pkg/util/httpx"
 	agentClient "github.com/scylladb/scylla-manager/v3/swagger/gen/agent/client"
 	agentOperations "github.com/scylladb/scylla-manager/v3/swagger/gen/agent/client/operations"
@@ -58,6 +59,8 @@ func DefaultTransport() *http.Transport {
 
 		TLSClientConfig: &tls.Config{
 			InsecureSkipVerify: true,
+			MinVersion:         tls.VersionTLS13,
+			CurvePreferences:   config.CurvePreferences,
 		},
 	}
 }
