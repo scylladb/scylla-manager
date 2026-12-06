@@ -135,7 +135,7 @@ docker_manifests:
     - --insecure
     push_flags:
     - --insecure
-    skip_push: .Env.SKIP_LATEST_RELEASE
+    skip_push: '{{ index .Env "SKIP_LATEST_RELEASE" }}'
   
   - id: scylla-manager-agent-latest
     name_template: "scylladb/scylla-manager-agent:latest"
@@ -146,6 +146,8 @@ docker_manifests:
     - --insecure
     push_flags:
     - --insecure
-    skip_push: .Env.SKIP_LATEST_RELEASE
+    skip_push: '{{ index .Env "SKIP_LATEST_RELEASE" }}'
+release:
+  disable: '{{ eq (index .Env "SKIP_LATEST_RELEASE") "true" }}'
 checksum:
   name_template: 'checksums'
