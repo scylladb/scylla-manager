@@ -867,6 +867,9 @@ func explainSessionError(err error, ni *scyllaclient.NodeInfo, cfg *gocql.Cluste
 	if cfg.Authenticator == nil && ni.CqlPasswordProtected {
 		return fmt.Errorf("%w: %w", err, ErrNoCQLCredentials)
 	}
+	if cfg.SslOpts != nil && len(cfg.SslOpts.Certificates) == 0 && ni.ClientEncryptionRequireAuth {
+		return fmt.Errorf("%w: %w", err, ErrNoTLSIdentity)
+	}
 	return err
 }
 
@@ -897,21 +900,40 @@ func (s *Service) extendClusterConfigWithAuthentication(clusterID uuid.UUID, cfg
 
 func (s *Service) extendClusterConfigWithTLS(cluster *Cluster, ni *scyllaclient.NodeInfo, cfg *gocql.ClusterConfig) error {
 	if ni.ClientEncryptionEnabled && !cluster.ForceTLSDisabled {
-		cfg.SslOpts = &gocql.SslOptions{
-			Config: &tls.Config{
-				InsecureSkipVerify: true,
-			},
+		tlsConfig, err := CQLTLSConfig(s.secretsStore, cluster.ID)
+		if err != nil {
+			return err
 		}
-		if ni.ClientEncryptionRequireAuth {
-			keyPair, err := s.loadTLSIdentity(cluster.ID)
-			if err != nil {
-				return err
-			}
-			cfg.SslOpts.Certificates = []tls.Certificate{keyPair}
+		cfg.SslOpts = &gocql.SslOptions{
+			Config: tlsConfig,
 		}
 	}
 
 	return nil
+}
+
+// CQLTLSConfig returns TLS config for CQL connections to the cluster.
+// Registered TLS identity is presented whenever the node asks for it.
+func CQLTLSConfig(secretsStore store.Store, clusterID uuid.UUID) (*tls.Config, error) {
+	cfg := &tls.Config{
+		InsecureSkipVerify: true,
+	}
+
+	identity := secrets.TLSIdentity{ClusterID: clusterID}
+	err := secretsStore.Get(&identity)
+	if errors.Is(err, util.ErrNotFound) {
+		return cfg, nil
+	}
+	if err != nil {
+		return nil, errors.Wrap(err, "get TLS/SSL identity")
+	}
+
+	keyPair, err := tls.X509KeyPair(identity.Cert, identity.PrivateKey)
+	if err != nil {
+		return nil, errors.Wrap(err, "invalid TLS/SSL user key pair")
+	}
+	cfg.Certificates = []tls.Certificate{keyPair}
+	return cfg, nil
 }
 
 // AlternatorClientFunc returns alternator client for given cluster ID.
@@ -1022,25 +1044,6 @@ func (s *Service) alternatorCredentials(clusterID uuid.UUID) (aws.CredentialsPro
 // but they weren't added to the SM.
 var ErrNoTLSIdentity = errors.New("cluster requires encryption authentication but TSL/SSL key/cert were not set. " +
 	"Use 'sctool cluster update --ssl-user-key-file --ssl-user-cert-file' for adding them")
-
-func (s *Service) loadTLSIdentity(clusterID uuid.UUID) (tls.Certificate, error) {
-	tlsIdentity := secrets.TLSIdentity{
-		ClusterID: clusterID,
-	}
-	err := s.secretsStore.Get(&tlsIdentity)
-	if errors.Is(err, util.ErrNotFound) {
-		return tls.Certificate{}, ErrNoTLSIdentity
-	}
-	if err != nil {
-		return tls.Certificate{}, errors.Wrap(err, "get TLS/SSL identity")
-	}
-
-	keyPair, err := tls.X509KeyPair(tlsIdentity.Cert, tlsIdentity.PrivateKey)
-	if err != nil {
-		return tls.Certificate{}, errors.Wrap(err, "invalid TLS/SSL user key pair")
-	}
-	return keyPair, nil
-}
 
 func (s *Service) notifyChangeListener(ctx context.Context, c Change) error {
 	if s.onChangeListener == nil {
