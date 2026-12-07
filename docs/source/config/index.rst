@@ -42,12 +42,19 @@ When ``tls_cert_file`` is not set, the generated self-signed certificate uses an
 Clients that accept only P-256 certificates need ``tls_cert_file`` with a certificate they support.
 
 By default, ScyllaDB Manager connects to agents with TLS 1.3 and P-384 key exchange,
-regardless of the agent's ``tls_version``. This is set by ``agent_client.tls_version`` in the
-ScyllaDB Manager server configuration. Set it to ``TLSv1.2`` only if a TLS-terminating device between
-ScyllaDB Manager and the agents (a proxy, load balancer or TLS-inspecting firewall) doesn't support TLS 1.3.
+regardless of the agent's ``tls_version``. If a TLS-terminating device between ScyllaDB Manager and
+the agents (a proxy, load balancer or TLS-inspecting firewall) doesn't support TLS 1.3, allow TLS 1.2
+in the ScyllaDB Manager server configuration:
+
+.. code-block:: yaml
+
+   agent_client:
+     tls_version: TLSv1.2
 
 .. note:: Upgrade compatibility: with the default ``tls_version``, clients that support only TLS 1.2,
    or only P-256 or X25519 key exchange, can no longer connect. Set ``tls_version: TLSv1.2`` for them.
+   In FIPS mode (the default), plain X25519 is not available even with ``TLSv1.2``, so X25519-only clients
+   also need ``GODEBUG=fips140=off``.
    An agent behind a proxy or load balancer that supports only TLS 1.2 can no longer be reached by
-   ScyllaDB Manager, even with ``tls_version: TLSv1.2`` on the agent. Set ``agent_client.tls_version: TLSv1.2``
-   in the ScyllaDB Manager server configuration for it.
+   ScyllaDB Manager, even with ``tls_version: TLSv1.2`` on the agent. Set ``tls_version: TLSv1.2`` under
+   ``agent_client`` in the ScyllaDB Manager server configuration for it.
