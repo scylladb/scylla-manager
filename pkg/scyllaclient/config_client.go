@@ -299,8 +299,8 @@ func (c *ConfigClient) NodeInfo(ctx context.Context) (*NodeInfo, error) {
 	ni := &NodeInfo{
 		APIAddress:                  apiAddress,
 		APIPort:                     apiPort,
-		ClientEncryptionEnabled:     strings.EqualFold(ceo.Enabled, "true"),
-		ClientEncryptionRequireAuth: strings.EqualFold(ceo.RequireClientAuth, "true"),
+		ClientEncryptionEnabled:     strings.EqualFold(ceo.Enabled, "true") || ceo.Enabled == "1",
+		ClientEncryptionRequireAuth: strings.EqualFold(ceo.RequireClientAuth, "true") || ceo.RequireClientAuth == "1",
 		ObjectStorageEndpoints:      ose,
 	}
 
