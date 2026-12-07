@@ -69,3 +69,4 @@ agent_client:
     wait_min: 2s
     max_retries: 4
   pool_decay_duration: 1h
+  tls_version: TLSv1.2

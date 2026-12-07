@@ -117,6 +117,7 @@ func TestConfigModification(t *testing.T) {
 				MaxRetries: 4,
 			},
 			PoolDecayDuration: time.Hour,
+			TLSVersion:        config.TLSv12,
 		},
 		ConfigCache: configcache.Config{
 			UpdateFrequency: 5 * time.Minute,

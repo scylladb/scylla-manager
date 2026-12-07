@@ -5,14 +5,22 @@
 package scyllaclient_test
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/tls"
 	"crypto/x509"
 	"net"
+	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"testing"
 
+	"github.com/scylladb/go-log"
+
+	"github.com/scylladb/scylla-manager/v3/pkg/config"
 	"github.com/scylladb/scylla-manager/v3/pkg/scyllaclient"
+	. "github.com/scylladb/scylla-manager/v3/pkg/testutils"
 	. "github.com/scylladb/scylla-manager/v3/pkg/testutils/testconfig"
 )
 
@@ -73,4 +81,84 @@ func TestAgentTLSProfileIntegration(t *testing.T) {
 			t.Fatal("expected handshake failure")
 		}
 	})
+}
+
+// TestAgentTLSVersionFallbackIntegration checks agent_client.tls_version.
+// SM reaches an agent through a TLS-terminating proxy that supports only TLS 1.2,
+// which works only with the TLSv1.2 fallback, and the fallback still uses TLS 1.3
+// when the agent is reached directly.
+func TestAgentTLSVersionFallbackIntegration(t *testing.T) {
+	agentAddr := net.JoinHostPort(ManagedClusterHost(), scyllaclient.DefaultConfig().Port)
+	proxyHost, proxyPort := startTLS12OnlyProxy(t, agentAddr)
+
+	testCases := []struct {
+		name        string
+		description string
+		tlsVersion  config.TLSVersion
+		expectError bool
+	}{
+		{
+			name:        "default TLSv1.3",
+			description: "SM requires TLS 1.3, so the handshake with the TLS 1.2-only proxy fails",
+			tlsVersion:  config.TLSv13,
+			expectError: true,
+		},
+		{
+			name:        "fallback TLSv1.2",
+			description: "SM accepts TLS 1.2, so it reaches the agent through the proxy",
+			tlsVersion:  config.TLSv12,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := newTLSVersionTestClient(t, tc.tlsVersion, proxyHost, proxyPort)
+			_, err := client.Ping(context.Background(), proxyHost, 0)
+			if tc.expectError && err == nil {
+				t.Fatalf("%s: expected ping error", tc.description)
+			}
+			if !tc.expectError && err != nil {
+				t.Fatalf("%s: ping: %v", tc.description, err)
+			}
+		})
+	}
+
+	t.Run("fallback TLSv1.2 still negotiates TLS 1.3 with the agent", func(t *testing.T) {
+		conn, err := tls.Dial("tcp", agentAddr, scyllaclient.TransportWithTLSVersion(config.TLSv12).TLSClientConfig.Clone())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		if v := conn.ConnectionState().Version; v != tls.VersionTLS13 {
+			t.Errorf("version = %x, expected TLS 1.3", v)
+		}
+	})
+}
+
+// startTLS12OnlyProxy starts a TLS-terminating reverse proxy to the agent that supports only TLS 1.2.
+func startTLS12OnlyProxy(t *testing.T, agentAddr string) (host, port string) {
+	t.Helper()
+
+	proxy := httputil.NewSingleHostReverseProxy(&url.URL{Scheme: "https", Host: agentAddr})
+	proxy.Transport = scyllaclient.DefaultTransport()
+	srv := httptest.NewUnstartedServer(proxy)
+	srv.TLS = &tls.Config{MaxVersion: tls.VersionTLS12}
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+
+	host, port, err := net.SplitHostPort(srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return host, port
+}
+
+// newTLSVersionTestClient creates a client that reaches the agent API at host:port with the given agent_client.tls_version.
+func newTLSVersionTestClient(t *testing.T, v config.TLSVersion, host, port string) *scyllaclient.Client {
+	t.Helper()
+
+	cfg := scyllaclient.TestConfig([]string{host}, AgentAuthToken())
+	cfg.Port = port
+	cfg.TLSVersion = v
+	return newTestClient(t, cfg, log.NewDevelopment())
 }

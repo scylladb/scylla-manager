@@ -180,3 +180,9 @@ http: 127.0.0.1:5080
 #
 # Time window to measure average request time in host pool.
 #    pool_decay_duration: 30m
+#
+# TLS profile for HTTPS connections to agents.
+# TLSv1.3 requires TLS 1.3 with P-384 key exchange.
+# Set TLSv1.2 only if a TLS-terminating device between ScyllaDB Manager and
+# the agents (a proxy, load balancer or TLS-inspecting firewall) doesn't support TLS 1.3.
+#    tls_version: TLSv1.3
