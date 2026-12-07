@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -152,7 +153,8 @@ func (c *ConfigClient) ClientEncryptionOptions(ctx context.Context) (*ClientEncr
 	return resp.Payload, err
 }
 
-const passwordAuthenticator = "PasswordAuthenticator"
+// passwordAuthenticators ask every client for username and password.
+var passwordAuthenticators = []string{"PasswordAuthenticator", "SaslauthdAuthenticator", "TransitionalAuthenticator"}
 
 // CQLPasswordProtectionEnabled returns if CQL Username/Password authentication is enabled.
 func (c *ConfigClient) CQLPasswordProtectionEnabled(ctx context.Context) (bool, error) {
@@ -160,7 +162,9 @@ func (c *ConfigClient) CQLPasswordProtectionEnabled(ctx context.Context) (bool, 
 	if err != nil {
 		return false, err
 	}
-	return strings.Replace(resp.Payload, "org.apache.cassandra.auth.", "", 1) == passwordAuthenticator, err
+	// Authenticator is configured with or without its package name
+	name := resp.Payload[strings.LastIndex(resp.Payload, ".")+1:]
+	return slices.Contains(passwordAuthenticators, name), nil
 }
 
 // AlternatorPort returns node alternator port.

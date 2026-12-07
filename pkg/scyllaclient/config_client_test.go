@@ -289,6 +289,49 @@ func TestConfigOptionIsNotSupported(t *testing.T) {
 	}
 }
 
+func TestCQLPasswordProtectionEnabled(t *testing.T) {
+	t.Parallel()
+
+	table := []struct {
+		Authenticator string
+		Golden        bool
+	}{
+		{Authenticator: "AllowAllAuthenticator", Golden: false},
+		{Authenticator: "org.apache.cassandra.auth.AllowAllAuthenticator", Golden: false},
+		{Authenticator: "PasswordAuthenticator", Golden: true},
+		{Authenticator: "org.apache.cassandra.auth.PasswordAuthenticator", Golden: true},
+		{Authenticator: "com.scylladb.auth.SaslauthdAuthenticator", Golden: true},
+		{Authenticator: "com.scylladb.auth.TransitionalAuthenticator", Golden: true},
+		{Authenticator: "CertificateAuthenticator", Golden: false},
+		{Authenticator: "com.scylladb.auth.CertificateAuthenticator", Golden: false},
+		{Authenticator: "CertificateOrPasswordAuthenticator", Golden: false},
+		{Authenticator: "com.scylladb.auth.CertificateOrPasswordAuthenticator", Golden: false},
+	}
+
+	for _, test := range table {
+		t.Run(test.Authenticator, func(t *testing.T) {
+			t.Parallel()
+
+			h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if err := json.NewEncoder(w).Encode(test.Authenticator); err != nil {
+					t.Error(err)
+				}
+			})
+			client, closeServer := scyllaclienttest.NewFakeScyllaV2ServerWithHandler(t, h)
+			defer closeServer()
+
+			v, err := client.CQLPasswordProtectionEnabled(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v != test.Golden {
+				t.Fatalf("Expected %v got %v", test.Golden, v)
+			}
+		})
+	}
+}
+
 func TestTextPlainError(t *testing.T) {
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
