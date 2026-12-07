@@ -848,14 +848,26 @@ func (s *Service) GetSession(ctx context.Context, clusterID uuid.UUID, opts ...S
 	if err != nil {
 		return session, errors.Wrap(err, "fetch node info")
 	}
-	if err := s.extendClusterConfigWithAuthentication(clusterID, ni, cfg); err != nil {
+	if err := s.extendClusterConfigWithAuthentication(clusterID, cfg); err != nil {
 		return session, err
 	}
 	if err := s.extendClusterConfigWithTLS(clusterInfo, ni, cfg); err != nil {
 		return session, err
 	}
 
-	return gocqlx.WrapSession(cfg.CreateSession())
+	session, err = gocqlx.WrapSession(cfg.CreateSession())
+	if err != nil {
+		return session, explainSessionError(err, ni, cfg)
+	}
+	return session, nil
+}
+
+// explainSessionError blames failed session creation on lacking credentials required by the node.
+func explainSessionError(err error, ni *scyllaclient.NodeInfo, cfg *gocql.ClusterConfig) error {
+	if cfg.Authenticator == nil && ni.CqlPasswordProtected {
+		return fmt.Errorf("%w: %w", err, ErrNoCQLCredentials)
+	}
+	return err
 }
 
 // ErrNoCQLCredentials is returned when cluster CQL credentials are required to create session,
@@ -863,23 +875,22 @@ func (s *Service) GetSession(ctx context.Context, clusterID uuid.UUID, opts ...S
 var ErrNoCQLCredentials = errors.New("cluster requires CQL authentication but username/password was not set. " +
 	"Use 'sctool cluster update --username --password' for adding them")
 
-func (s *Service) extendClusterConfigWithAuthentication(clusterID uuid.UUID, ni *scyllaclient.NodeInfo, cfg *gocql.ClusterConfig) error {
-	if ni.CqlPasswordProtected {
-		credentials := secrets.CQLCreds{
-			ClusterID: clusterID,
-		}
-		err := s.secretsStore.Get(&credentials)
-		if errors.Is(err, util.ErrNotFound) {
-			return ErrNoCQLCredentials
-		}
-		if err != nil {
-			return errors.Wrap(err, "get credentials")
-		}
+func (s *Service) extendClusterConfigWithAuthentication(clusterID uuid.UUID, cfg *gocql.ClusterConfig) error {
+	credentials := secrets.CQLCreds{
+		ClusterID: clusterID,
+	}
+	err := s.secretsStore.Get(&credentials)
+	if errors.Is(err, util.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return errors.Wrap(err, "get credentials")
+	}
 
-		cfg.Authenticator = gocql.PasswordAuthenticator{
-			Username: credentials.Username,
-			Password: credentials.Password,
-		}
+	// Credentials are sent only when the node asks for them
+	cfg.Authenticator = gocql.PasswordAuthenticator{
+		Username: credentials.Username,
+		Password: credentials.Password,
 	}
 	return nil
 }
