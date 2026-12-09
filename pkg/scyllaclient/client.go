@@ -17,6 +17,7 @@ import (
 	"github.com/scylladb/go-log"
 
 	"github.com/scylladb/scylla-manager/v3/pkg/auth"
+	"github.com/scylladb/scylla-manager/v3/pkg/config"
 	"github.com/scylladb/scylla-manager/v3/pkg/util/httpx"
 	agentClient "github.com/scylladb/scylla-manager/v3/swagger/gen/agent/client"
 	agentOperations "github.com/scylladb/scylla-manager/v3/swagger/gen/agent/client/operations"
@@ -45,6 +46,26 @@ func setOpenAPIGlobals() {
 // leak file descriptors over time. Only use this for transports that will be
 // re-used for the same host(s).
 func DefaultTransport() *http.Transport {
+	return TransportWithTLSVersion(config.TLSv13)
+}
+
+// TransportWithTLSVersion is DefaultTransport using the given agent_client.tls_version.
+// TLSv13 (default, or empty) requires TLS 1.3 with P-384 key exchange.
+// TLSv12 allows TLS 1.2 with Go's default key exchanges, for agents behind
+// a TLS-terminating device that doesn't support TLS 1.3.
+func TransportWithTLSVersion(v config.TLSVersion) *http.Transport {
+	tlsConfig := &tls.Config{
+		InsecureSkipVerify: true,
+		MinVersion:         tls.VersionTLS13,
+		CurvePreferences:   config.CurvePreferences,
+	}
+	if v == config.TLSv12 {
+		tlsConfig = &tls.Config{
+			InsecureSkipVerify: true,
+			MinVersion:         tls.VersionTLS12,
+		}
+	}
+
 	return &http.Transport{
 		Proxy: http.ProxyFromEnvironment,
 		DialContext: (&net.Dialer{
@@ -56,9 +77,7 @@ func DefaultTransport() *http.Transport {
 		ExpectContinueTimeout: 1 * time.Second,
 		MaxIdleConnsPerHost:   100,
 
-		TLSClientConfig: &tls.Config{
-			InsecureSkipVerify: true,
-		},
+		TLSClientConfig: tlsConfig,
 	}
 }
 
@@ -91,7 +110,7 @@ func NewClient(config Config, logger log.Logger) (*Client, error) {
 	pool := hostpool.NewEpsilonGreedy(hosts, config.PoolDecayDuration, &hostpool.LinearEpsilonValueCalculator{})
 
 	if config.Transport == nil {
-		config.Transport = DefaultTransport()
+		config.Transport = TransportWithTLSVersion(config.TLSVersion)
 	}
 	transport := config.Transport
 	transport = timeout(transport, config.Timeout)

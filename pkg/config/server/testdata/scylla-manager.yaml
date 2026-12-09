@@ -2,7 +2,7 @@ http: 127.0.0.1:80
 
 https: 127.0.0.1:443
 
-tls_version: TLSv1.3
+tls_version: TLSv1.2
 tls_cert_file: tls.cert
 tls_key_file: tls.key
 tls_ca_file: ca.cert
@@ -69,3 +69,4 @@ agent_client:
     wait_min: 2s
     max_retries: 4
   pool_decay_duration: 1h
+  tls_version: TLSv1.2

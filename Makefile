@@ -12,6 +12,8 @@ endif
 PKG := ./pkg/...
 
 SHELL := /bin/bash
+# NIST-certified Go FIPS 140-3 module, same as release builds (dist/.goreleaser.yaml).
+GOFIPS140 ?= v1.0.0
 GIT_ROOT = $(shell git rev-parse --show-toplevel)
 GOBIN ?= $(shell pwd)/bin
 GOFILES = go list -f '{{range .GoFiles}}{{ $$.Dir }}/{{ . }} {{end}}{{range .TestGoFiles}}{{ $$.Dir }}/{{ . }} {{end}}' $(PKG)
@@ -152,7 +154,7 @@ pkg-integration-test: RUN=Integration
 pkg-integration-test:
 	@echo "==> Running integration tests for package $(PKG)"
 	@docker kill scylla_manager_server 2> /dev/null || true
-	@CGO_ENABLED=0 GOOS=linux go test -tags integration -c -o ./integration-test.dev $(PKG)
+	@CGO_ENABLED=0 GOOS=linux GOFIPS140=$(GOFIPS140) go test -tags integration -c -o ./integration-test.dev $(PKG)
 	@PWD=`pwd`; echo $(INTEGRATION_TEST_ARGS) $(SSL_FLAGS) $(ARGS) | sed -e "s=./testing=${PWD}/testing=g"
 	@docker run --name "scylla_manager_server" \
 		--network host \
@@ -216,7 +218,7 @@ dev-env-status:  ## Checks status of docker containers and cluster nodes
 .PHONY: build-agent
 build-agent: ## Build development agent binary
 	@echo "==> Building agent"
-	@CGO_ENABLED=0 GOOS=linux go build -trimpath -mod=vendor -o ./scylla-manager-agent.dev ./pkg/cmd/agent
+	@CGO_ENABLED=0 GOOS=linux GOFIPS140=$(GOFIPS140) go build -trimpath -mod=vendor -o ./scylla-manager-agent.dev ./pkg/cmd/agent
 
 .PHONY: deploy-agent
 deploy-agent: build-agent ## Deploy it to testing containers
@@ -228,12 +230,12 @@ build-cli: ## Build development cli binary
 build-cli: OUTPUT=./sctool.dev
 build-cli:
 	@echo "==> Building sctool"
-	@go build -trimpath -mod=vendor -o $(OUTPUT) ./pkg/cmd/sctool
+	@GOFIPS140=$(GOFIPS140) go build -trimpath -mod=vendor -o $(OUTPUT) ./pkg/cmd/sctool
 
 .PHONY: build-server
 build-server: ## Build development server
 	@echo "==> Building scylla-manager"
-	@CGO_ENABLED=0 GOOS=linux go build -trimpath -mod=vendor -o ./scylla-manager.dev ./pkg/cmd/scylla-manager
+	@CGO_ENABLED=0 GOOS=linux GOFIPS140=$(GOFIPS140) go build -trimpath -mod=vendor -o ./scylla-manager.dev ./pkg/cmd/scylla-manager
 
 .PHONY: clean-server
 clean-server: ## Remove development server container
