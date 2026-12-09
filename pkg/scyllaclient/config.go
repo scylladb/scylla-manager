@@ -9,6 +9,8 @@ import (
 
 	"github.com/pkg/errors"
 	"go.uber.org/multierr"
+
+	"github.com/scylladb/scylla-manager/v3/pkg/config"
 )
 
 // Config specifies the Client configuration.
@@ -50,6 +52,11 @@ type TimeoutConfig struct {
 	// PoolDecayDuration specifies size of time window to measure average
 	// request time in Epsilon-Greedy host pool.
 	PoolDecayDuration time.Duration `yaml:"pool_decay_duration"`
+	// TLSVersion specifies the TLS profile used for HTTPS connections to agents.
+	// TLSv1.3 (default) requires TLS 1.3 with P-384 key exchange.
+	// TLSv1.2 also allows TLS 1.2, for agents behind a TLS-terminating device
+	// that doesn't support TLS 1.3.
+	TLSVersion config.TLSVersion `yaml:"tls_version"`
 }
 
 // BackoffConfig specifies request exponential backoff parameters.
@@ -90,6 +97,7 @@ func DefaultTimeoutConfig() TimeoutConfig {
 			MaxRetries: 1,
 		},
 		PoolDecayDuration: 30 * time.Minute,
+		TLSVersion:        config.TLSv13,
 	}
 }
 

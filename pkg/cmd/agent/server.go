@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"crypto/fips140"
 	"crypto/tls"
 	"net"
 	"net/http"
@@ -75,7 +76,7 @@ func (s *server) init(ctx context.Context) error {
 		return err
 	}
 
-	s.logger.Info(ctx, "Using config", "config", agent.Obfuscate(s.config), "config_files", rootArgs.configFiles)
+	s.logger.Info(ctx, "Using config", "config", agent.Obfuscate(s.config), "config_files", rootArgs.configFiles, "fips140", fips140.Enabled())
 
 	// Instruct users to set auth token
 	if s.config.AuthToken == "" {
