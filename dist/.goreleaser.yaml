@@ -30,8 +30,11 @@ builds:
       - arm64
     env:
       - CGO_ENABLED=0
+      - GOFIPS140=v1.0.0
     flags:
       - -trimpath
+    hooks:
+      post: ./check-fips.sh "{{ .Path }}"
     ldflags:
       - -extldflags '-static'
       - -X github.com/scylladb/scylla-manager/v3/pkg.version={{ .Version }}
@@ -47,8 +50,11 @@ builds:
       - arm64
     env:
       - CGO_ENABLED=0
+      - GOFIPS140=v1.0.0
     flags:
       - -trimpath
+    hooks:
+      post: ./check-fips.sh "{{ .Path }}"
     ldflags:
       - -extldflags '-static'
       - -X github.com/scylladb/scylla-manager/v3/pkg.version={{ .Version }}
@@ -64,8 +70,11 @@ builds:
       - arm64
     env:
       - CGO_ENABLED=0
+      - GOFIPS140=v1.0.0
     flags:
       - -trimpath
+    hooks:
+      post: ./check-fips.sh "{{ .Path }}"
     ldflags:
       - -extldflags '-static'
       - -X github.com/scylladb/scylla-manager/v3/pkg.version={{ .Version }}

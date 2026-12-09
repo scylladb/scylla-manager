@@ -693,7 +693,7 @@ github.com/scylladb/scylla-manager/backupspec
 ## explicit; go 1.26.10
 github.com/scylladb/scylla-manager/v3/pkg/managerclient
 github.com/scylladb/scylla-manager/v3/pkg/managerclient/table
-# github.com/scylladb/scylla-manager/v3/pkg/util v0.0.0-20261126123527-866bd7c162cd
+# github.com/scylladb/scylla-manager/v3/pkg/util v0.0.0-20261204135321-98da3996354f
 ## explicit; go 1.26.10
 github.com/scylladb/scylla-manager/v3/pkg/util
 github.com/scylladb/scylla-manager/v3/pkg/util/certutil

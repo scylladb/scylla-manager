@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"crypto/fips140"
 	"fmt"
 	"net"
 	"os"
@@ -93,7 +94,7 @@ var rootCmd = &cobra.Command{
 			}
 		}
 		// Log config
-		logger.Info(ctx, "Using config", "c", config.Obfuscate(c), "config_files", rootArgs.configFiles)
+		logger.Info(ctx, "Using config", "c", config.Obfuscate(c), "config_files", rootArgs.configFiles, "fips140", fips140.Enabled())
 
 		// Redirect standard logger to the logger
 		zap.RedirectStdLog(log.BaseOf(logger))
