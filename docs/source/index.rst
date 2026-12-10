@@ -20,6 +20,7 @@ ScyllaDB Manager
    config/index
    swagger/index
    scylla-monitoring
+   events
    troubleshooting
    Slack <https://scylladb-users.slack.com/archives/C01ERVBPWLU>
 

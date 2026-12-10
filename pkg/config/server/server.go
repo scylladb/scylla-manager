@@ -15,6 +15,7 @@ import (
 	"github.com/scylladb/scylla-manager/v3/pkg/service/backup"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/healthcheck"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/repair"
+	"github.com/scylladb/scylla-manager/v3/pkg/smevent"
 	"github.com/scylladb/scylla-manager/v3/pkg/util/cfgutil"
 )
 
@@ -57,6 +58,7 @@ type Config struct {
 	Debug              string                     `yaml:"debug"`
 	ClientCacheTimeout time.Duration              `yaml:"client_cache_timeout"`
 	Logger             config.LogConfig           `yaml:"logger"`
+	Events             smevent.Config             `yaml:"events"`
 	Database           DBConfig                   `yaml:"database"`
 	SSL                SSLConfig                  `yaml:"ssl"`
 	Healthcheck        healthcheck.Config         `yaml:"healthcheck"`
@@ -73,6 +75,7 @@ func DefaultConfig() Config {
 		Prometheus: ":5090",
 		Debug:      "127.0.0.1:5112",
 		Logger:     DefaultLogConfig(),
+		Events:     smevent.DefaultConfig(),
 		Database: DBConfig{
 			Hosts:                         []string{"127.0.0.1"},
 			Keyspace:                      "scylla_manager",

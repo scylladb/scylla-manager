@@ -21,6 +21,7 @@ import (
 	"github.com/scylladb/scylla-manager/v3/pkg/service/backup"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/healthcheck"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/repair"
+	"github.com/scylladb/scylla-manager/v3/pkg/smevent"
 	"github.com/scylladb/scylla-manager/v3/pkg/testutils"
 )
 
@@ -54,6 +55,9 @@ func TestConfigModification(t *testing.T) {
 				Mode:  log.StderrMode,
 				Level: zap.NewAtomicLevelAt(zapcore.DebugLevel),
 			},
+		},
+		Events: smevent.Config{
+			Enabled: true,
 		},
 		Database: server.DBConfig{
 			Hosts:                         []string{"172.16.1.10", "172.16.1.20"},
@@ -135,6 +139,9 @@ func TestDefaultConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	e := server.DefaultConfig()
+	if e.Events.Enabled {
+		t.Fatal("Expected events to be disabled by default")
+	}
 
 	if diff := cmp.Diff(c, e, configCmpOpts, cmpopts.IgnoreFields(server.Config{}, "HTTP", "HTTPS")); diff != "" {
 		t.Fatal(diff)

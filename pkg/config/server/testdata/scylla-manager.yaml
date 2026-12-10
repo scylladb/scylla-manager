@@ -13,6 +13,9 @@ debug: 127.0.0.1:112
 logger:
   level: debug
 
+events:
+  enabled: true
+
 database:
   hosts:
     - 172.16.1.10
