@@ -5,6 +5,7 @@ package rclone
 import (
 	"fmt"
 	"os"
+	"strconv"
 
 	"github.com/rclone/rclone/fs"
 	"github.com/scylladb/go-set/strset"
@@ -172,10 +173,19 @@ func DefaultAzureOptions() AzureOptions {
 	}
 }
 
-// AutoFill sets region (if empty) from identity service, it only works when
-// running in AWS.
+// AutoFill enables managed identity (MSI) authentication when use_msi is not
+// set and no other credentials (key, SAS URL, service principal file or
+// emulator) are configured, so that setting only the storage account is
+// enough on Azure VMs with an assigned identity.
+// Rclone tries MSI before the other credentials, so MSI must stay disabled
+// when any of them is set.
 func (o *AzureOptions) AutoFill() {
-	if o.Account == "" {
+	if o.UseMsi != "" {
+		return
+	}
+	// An invalid value means the emulator is off, rclone fails on it anyway.
+	useEmulator, _ := strconv.ParseBool(o.UseEmulator)
+	if o.Key == "" && o.SasUrl == "" && o.ServicePrincipalFile == "" && !useEmulator {
 		o.UseMsi = _true
 	}
 }
