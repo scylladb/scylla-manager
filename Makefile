@@ -103,7 +103,7 @@ test: unit-test integration-test
 .PHONY: unit-test
 unit-test: ## Run unit tests
 	@echo "==> Running tests (race)"
-	@go test -cover -race $(PKG)
+	@go test -cover -race $(PKG) ./schema/...
 
 .PHONY: integration-test
 integration-test: ## Run integration tests
@@ -120,6 +120,7 @@ integration-test:
 	@$(MAKE) pkg-integration-test PKG=./pkg/service/scheduler
 	@$(MAKE) pkg-integration-test PKG=./pkg/store
 	@$(MAKE) pkg-integration-test PKG=./pkg/schema/migrate
+	@$(MAKE) pkg-integration-test PKG=./schema/snapshot
 
 # Load Silo config for INTEGRATION_TEST_ARGS
 include testing/.env
