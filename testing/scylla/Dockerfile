@@ -20,6 +20,10 @@ RUN ln -s /etc/scylla/certs/db.key /etc/scylla/db.key && \
     ln -s /etc/scylla/certs/db.crt /etc/scylla/db.crt && \
     ln -s /etc/scylla/certs/ca.crt /etc/scylla/ca.crt
 
+# Restore supervisord on images that no longer ship it
+COPY supervisord /tmp/supervisord
+RUN /tmp/supervisord/restore-supervisord.sh && rm -rf /tmp/supervisord
+
 # Add supervisord configuration for agent
 ADD etc/supervisord.conf.d/scylla-manager-agent.conf /etc/supervisord.conf.d/scylla-manager-agent.conf
 
