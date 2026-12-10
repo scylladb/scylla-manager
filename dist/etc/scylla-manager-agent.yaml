@@ -220,11 +220,23 @@
 #   }
 # }
 #
+# By default the agent authenticates with the managed identity of the VM, so for
+# role based access setting the account name is enough. Managed identity is used
+# when none of key, sas_url and service_principal_file is set.
+#
 #azure:
-# Storage account name.
+# Storage account name, it must always be set.
 #  account:
-# Storage account authentication key.
+# Storage account authentication key, set it only for account/key based access.
 #  key:
+# Set to false to disable managed identity, set to true to use it together with
+# the other credentials (managed identity is tried first).
+#  use_msi:
+# If the VM has more than one user-assigned managed identity, set exactly one of
+# the following to choose which one to use.
+#  msi_client_id:
+#  msi_object_id:
+#  msi_mi_res_id:
 
 # Backup local storage configuration.
 #
