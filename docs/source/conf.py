@@ -44,7 +44,7 @@ source_suffix = [".rst", ".md"]
 master_doc = 'index'
 
 # General information about the project.
-project = 'Scylla Manager'
+project = 'ScyllaDB Manager'
 copyright = str(date.today().year) + ', ScyllaDB. All rights reserved.'
 author = u'Scylla Project Contributors'
 
