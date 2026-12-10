@@ -178,16 +178,43 @@ func DefaultAzureOptions() AzureOptions {
 // emulator) are configured, so that setting only the storage account is
 // enough on Azure VMs with an assigned identity.
 // Rclone tries MSI before the other credentials, so MSI must stay disabled
-// when any of them is set.
+// when any of them is set, also through rclone environment variables.
 func (o *AzureOptions) AutoFill() {
-	if o.UseMsi != "" {
+	if o.UseMsi != "" || azureEnvSet("use_msi") {
 		return
 	}
 	// An invalid value means the emulator is off, rclone fails on it anyway.
-	useEmulator, _ := strconv.ParseBool(o.UseEmulator)
-	if o.Key == "" && o.SasUrl == "" && o.ServicePrincipalFile == "" && !useEmulator {
+	useEmulator, _ := strconv.ParseBool(azureOption(o.UseEmulator, "use_emulator"))
+	if azureOption(o.Key, "key") == "" &&
+		azureOption(o.SasUrl, "sas_url") == "" &&
+		azureOption(o.ServicePrincipalFile, "service_principal_file") == "" &&
+		!useEmulator {
 		o.UseMsi = _true
 	}
+}
+
+// azureOption returns the value rclone uses for the azure provider option:
+// environment variables take precedence over the agent config.
+func azureOption(value, name string) string {
+	for _, env := range azureEnvNames(name) {
+		if v, ok := os.LookupEnv(env); ok {
+			return v
+		}
+	}
+	return value
+}
+
+func azureEnvSet(name string) bool {
+	for _, env := range azureEnvNames(name) {
+		if _, ok := os.LookupEnv(env); ok {
+			return true
+		}
+	}
+	return false
+}
+
+func azureEnvNames(name string) []string {
+	return []string{fs.ConfigToEnv("azure", name), fs.OptionToEnv("azureblob-" + name)}
 }
 
 // LocalStorageOptions specifies local storage configuration for backups.

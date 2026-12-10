@@ -10,6 +10,7 @@ func TestAzureOptionsAutoFill(t *testing.T) {
 	testCases := []struct {
 		name   string
 		opts   AzureOptions
+		env    map[string]string
 		useMsi string
 	}{
 		{
@@ -62,10 +63,31 @@ func TestAzureOptionsAutoFill(t *testing.T) {
 			opts:   AzureOptions{Account: "account", Key: "key", UseMsi: _true},
 			useMsi: _true,
 		},
+		{
+			name:   "key set in remote environment variable",
+			opts:   AzureOptions{Account: "account"},
+			env:    map[string]string{"RCLONE_CONFIG_AZURE_KEY": "key"},
+			useMsi: "",
+		},
+		{
+			name:   "SAS URL set in backend environment variable",
+			opts:   AzureOptions{Account: "account"},
+			env:    map[string]string{"RCLONE_AZUREBLOB_SAS_URL": "https://account.blob.core.windows.net/container?sig=x"},
+			useMsi: "",
+		},
+		{
+			name:   "use_msi set in environment variable",
+			opts:   AzureOptions{Account: "account"},
+			env:    map[string]string{"RCLONE_CONFIG_AZURE_USE_MSI": "false"},
+			useMsi: "",
+		},
 	}
 
 	for _, tc := range testCases {
 		t.Run(tc.name, func(t *testing.T) {
+			for k, v := range tc.env {
+				t.Setenv(k, v)
+			}
 			opts := tc.opts
 			opts.AutoFill()
 			if opts.UseMsi != tc.useMsi {
