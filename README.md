@@ -1,5 +1,6 @@
 ![GitHub release](https://img.shields.io/github/tag/scylladb/scylla-manager.svg?label=release)
 ![Sanity check](https://github.com/scylladb/scylla-manager/actions/workflows/sanity-checks.yml/badge.svg?branch=master)
+![govulncheck](https://github.com/scylladb/scylla-manager/actions/workflows/govulncheck.yml/badge.svg?branch=master)
 ![Language](https://img.shields.io/badge/Language-Go-blue.svg)
 
 # Scylla Manager
