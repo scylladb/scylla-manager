@@ -36,3 +36,27 @@ func manifestUploadedEvents(clusterID, taskID, runID uuid.UUID, snapshotTag stri
 	}
 	return events
 }
+
+// logManifestDeleted logs the manifest_deleted event for a deleted manifest.
+// Temporary manifests are skipped, as manifest_uploaded is never logged for them.
+func logManifestDeleted(ctx context.Context, l smevent.EventLogger, runID uuid.UUID, m *backupspec.ManifestInfo) {
+	if m.Temporary {
+		return
+	}
+	l.LogEvent(ctx, manifestDeletedEvent(runID, m))
+}
+
+// manifestDeletedEvent describes the deleted manifest itself, so TaskID is the task that created it.
+func manifestDeletedEvent(runID uuid.UUID, m *backupspec.ManifestInfo) smevent.ManifestDeleted {
+	return smevent.ManifestDeleted{
+		ClusterID:   m.ClusterID,
+		TaskID:      m.TaskID,
+		RunID:       runID,
+		SnapshotTag: m.SnapshotTag,
+		Provider:    m.Location.Provider,
+		Bucket:      m.Location.Path,
+		Path:        m.Path(),
+		DC:          m.DC,
+		NodeID:      m.NodeID,
+	}
+}
