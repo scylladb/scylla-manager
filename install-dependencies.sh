@@ -44,5 +44,6 @@ go install golang.org/x/tools/cmd/stress@v0.2.0
 go install github.com/pressly/sup/cmd/sup@v0.5.3
 go install github.com/go-swagger/go-swagger/cmd/swagger@v0.25.0
 go install github.com/mikefarah/yq/v3@v3.0.0-20201202084205-8846255d1c37
+go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 
 echo "==> Complete!"
