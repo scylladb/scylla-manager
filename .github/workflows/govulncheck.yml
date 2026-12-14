@@ -1,0 +1,104 @@
+name: govulncheck
+
+on:
+  push:
+    branches:
+      - master
+      - 'branch-**'
+  pull_request:
+    types: [ opened, synchronize, reopened ]
+  schedule:
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Reachable vulnerabilities that don't fail the scan,
+  # one "<GO-ID> <ticket>" per line, e.g.:
+  #   GO-2026-1234 CLOUD-1234
+  GOVULNCHECK_ALLOWLIST: |
+
+jobs:
+  scan:
+    name: scan (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        module:
+          - .
+          - backupspec
+          - v3/pkg/util
+          - v3/pkg/managerclient
+          - v3/swagger
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The PR merge commit and its first parent (base) are needed to diff the PR.
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check if module changed
+        id: changes
+        if: github.event_name == 'pull_request'
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          # CI setup changes might affect the scan of every module.
+          paths=("$MODULE" ".github" "install-dependencies.sh")
+          # The root module owns everything except the nested Go modules.
+          if [ "$MODULE" = "." ]; then
+            for gomod in $(git ls-files '*/go.mod'); do
+              paths+=(":(exclude)$(dirname "$gomod")")
+            done
+          fi
+          # Docs changes don't affect the scan, same as paths-ignore in sanity-checks.yml.
+          paths+=(":(exclude)docs" ":(exclude)*.md" ":(exclude)*.rst" ":(exclude)LICENSE" ":(exclude).github/workflows/docs-*")
+
+          if git diff --quiet HEAD^1 HEAD -- "${paths[@]}"; then
+            echo "Module $MODULE is not changed by this PR, skipping scan"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup testing dependencies
+        if: steps.changes.outputs.skip != 'true'
+        uses: ./.github/actions/test-setup
+        with:
+          start-dev-env: false
+          go-version-file: ${{ matrix.module }}/go.mod
+          go-cache: false
+
+      - name: Run govulncheck
+        if: steps.changes.outputs.skip != 'true'
+        # Run from the module dir, as ./... doesn't cross module boundaries.
+        working-directory: ${{ matrix.module }}
+        run: |
+          "$GITHUB_WORKSPACE/bin/govulncheck" -format json ./... > "$RUNNER_TEMP/govulncheck.json"
+
+          # A finding is reachable when its innermost frame is a called function.
+          jq -rs '[.[] | select(.finding.trace[0].function) | .finding
+            | "\(.osv) \(.trace[0].module)@\(.trace[0].version), fixed in \(.fixed_version // "N/A")"]
+            | unique[]' "$RUNNER_TEMP/govulncheck.json" > "$RUNNER_TEMP/reachable.txt"
+
+          failed=0
+          while read -r id details; do
+            ticket="$(awk -v id="$id" '$1 == id { print $2 }' <<< "$GOVULNCHECK_ALLOWLIST")"
+            if [ -n "$ticket" ]; then
+              msg="$id is allowlisted by $ticket: $details"
+              echo "::warning::$msg"
+            else
+              msg="$id: $details, see https://pkg.go.dev/vuln/$id"
+              echo "::error::$msg"
+              failed=1
+            fi
+            # Annotations are capped per step, the summary lists all findings.
+            echo "- $msg" >> "$GITHUB_STEP_SUMMARY"
+          done < "$RUNNER_TEMP/reachable.txt"
+          exit "$failed"
