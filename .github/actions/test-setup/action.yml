@@ -19,6 +19,14 @@ inputs:
     description: "Specifies if Scylla cluster should use ssl only configuration or not"
     required: false
     default: 'true'
+  go-version-file:
+    description: "Specifies go.mod file with the Go version to set up"
+    required: false
+    default: './go.mod'
+  go-cache:
+    description: "Specifies if Go module and build caches should be restored and saved"
+    required: false
+    default: 'true'
 
 runs:
   using: "composite"
@@ -26,7 +34,8 @@ runs:
     - name: Set up Go
       uses: actions/setup-go@v6
       with:
-        go-version-file: ./go.mod
+        go-version-file: ${{ inputs.go-version-file }}
+        cache: ${{ inputs.go-cache }}
         cache-dependency-path: '**/go.sum'
 
     - name: Restore dependencies
