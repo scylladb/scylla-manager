@@ -359,33 +359,6 @@ func (h *backupTestHelper) waitCond(f func() bool) {
 	WaitCond(h.T, f, condCheckInterval, maxWaitCond)
 }
 
-func (h *backupTestHelper) waitTransfersStarted() {
-	h.waitCond(func() bool {
-		h.T.Helper()
-		for _, host := range h.GetAllHosts() {
-			job, err := h.Client.RcloneJobInfo(context.Background(), host, scyllaclient.GlobalProgressID, longPollingTimeoutSeconds)
-			if err != nil {
-				h.T.Fatal(err)
-			}
-			for _, tr := range job.Stats.Transferring {
-				if strings.HasSuffix(tr.Name, ".db") {
-					Print("And: upload is underway with " + tr.Name)
-					return true
-				}
-			}
-		}
-		return false
-	})
-}
-
-func (h *backupTestHelper) waitManifestUploaded() {
-	h.waitCond(func() bool {
-		h.T.Helper()
-		m, _, _, _ := h.listS3Files()
-		return len(m) > 0
-	})
-}
-
 func (h *backupTestHelper) waitNoTransfers() {
 	h.waitCond(func() bool {
 		h.T.Helper()
