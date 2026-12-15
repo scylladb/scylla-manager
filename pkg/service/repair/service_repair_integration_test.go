@@ -2128,7 +2128,7 @@ func TestServiceRepairIntegration(t *testing.T) {
 	t.Run("ranges batching fallback", func(t *testing.T) {
 		cfg := defaultConfig()
 		cfg.GracefulStopTimeout = 1
-		h := newRepairTestHelper(t, session, defaultConfig())
+		h := newRepairTestHelper(t, session, cfg)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 
