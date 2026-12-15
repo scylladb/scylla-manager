@@ -77,7 +77,7 @@ func awsAPIToken() (string, error) {
 	defer resToken.Body.Close()
 
 	if resToken.StatusCode != http.StatusOK {
-		return "", errors.Wrap(err, "failed to retrieve session token")
+		return "", errors.Errorf("failed to retrieve session token: %s", resToken.Status)
 	}
 	token, err := io.ReadAll(resToken.Body)
 	if err != nil {
