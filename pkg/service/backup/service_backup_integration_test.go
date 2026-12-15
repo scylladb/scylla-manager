@@ -1982,7 +1982,7 @@ func TestBackupTemporaryManifestsNotFoundIssue2862Integration(t *testing.T) {
 			q := req.URL.Query()
 			// Remove .tmp suffix from remote
 			remote := q.Get("remote")
-			remote = strings.TrimSuffix("remote", ".tmp")
+			remote = strings.TrimSuffix(remote, ".tmp")
 			q.Set("remote", remote)
 			// Update request query
 			req.URL.RawQuery = q.Encode()

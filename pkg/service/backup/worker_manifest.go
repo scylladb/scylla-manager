@@ -235,7 +235,7 @@ func (w *worker) MoveManifest(ctx context.Context, hosts []hostInfo) (err error)
 		// without manifest move logic. In that case the manifest is uploaded
 		// upfront.
 		if scyllaclient.StatusCodeOf(err) == http.StatusNotFound {
-			if e, _ := w.Client.RcloneFileInfo(ctx, h.IP, dst); e == nil { // nolint: errcheck
+			if _, e := w.Client.RcloneFileInfo(ctx, h.IP, dst); e == nil {
 				w.Logger.Info(ctx, "Detected manifest was already in place", "host", h.IP)
 				err = nil
 			}
