@@ -66,6 +66,9 @@ func (w *worker) Purge(ctx context.Context, hosts []hostInfo, retentionMap Reten
 			}
 			w.Metrics.SetPurgeFiles(w.ClusterID, host, total, success)
 		}
+		p.OnManifestDeleted = func(m *backupspec.ManifestInfo) {
+			logManifestDeleted(ctx, w.EventLogger, w.RunID, m)
+		}
 
 		fHost := func(nodeID string, manifests []*backupspec.ManifestInfo) error {
 			var logger log.Logger

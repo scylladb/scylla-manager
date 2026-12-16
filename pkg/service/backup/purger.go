@@ -90,6 +90,8 @@ type purger struct {
 	notifyEach int
 	OnScan     func(scanned, orphaned int, orphanedBytes int64)
 	OnDelete   func(total, success int)
+	// OnManifestDeleted is called after a manifest file is deleted.
+	OnManifestDeleted func(m *backupspec.ManifestInfo)
 }
 
 func newPurger(client *scyllaclient.Client, host string, logger log.Logger) purger {
@@ -217,6 +219,9 @@ func (p purger) PurgeSnapshotTags(ctx context.Context, manifests []*backupspec.M
 			p.logger.Info(ctx, "Failed to remove manifest", "path", m.Path(), "error", err)
 		} else {
 			deletedManifests++
+			if p.OnManifestDeleted != nil {
+				p.OnManifestDeleted(m)
+			}
 		}
 	}
 
