@@ -25,6 +25,7 @@ import (
 	"github.com/scylladb/scylla-manager/v3/pkg/service/repair"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/restore"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/scheduler"
+	"github.com/scylladb/scylla-manager/v3/pkg/smevent"
 	"github.com/scylladb/scylla-manager/v3/pkg/store"
 	"github.com/scylladb/scylla-manager/v3/pkg/util/certutil"
 	"github.com/scylladb/scylla-manager/v3/pkg/util/httppprof"
@@ -112,6 +113,10 @@ func (s *server) makeServices(ctx context.Context) error {
 		return errors.Wrapf(err, "repair service")
 	}
 
+	eventLogger, err := smevent.NewEventLogger(s.config.Events)
+	if err != nil {
+		return errors.Wrapf(err, "event logger")
+	}
 	s.backupSvc, err = backup.NewService(
 		s.session,
 		s.config.Backup,
@@ -122,6 +127,7 @@ func (s *server) makeServices(ctx context.Context) error {
 		s.clusterSvc.GetAlternatorClient,
 		s.configCacheSvc,
 		s.logger.Named("backup"),
+		eventLogger,
 	)
 	if err != nil {
 		return errors.Wrapf(err, "backup service")

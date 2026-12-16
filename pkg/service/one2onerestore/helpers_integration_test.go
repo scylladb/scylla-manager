@@ -20,6 +20,7 @@ import (
 	"github.com/scylladb/scylla-manager/v3/pkg/service/backup"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/cluster"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/repair"
+	"github.com/scylladb/scylla-manager/v3/pkg/smevent"
 	. "github.com/scylladb/scylla-manager/v3/pkg/testutils"
 	. "github.com/scylladb/scylla-manager/v3/pkg/testutils/db"
 	"github.com/scylladb/scylla-manager/v3/pkg/testutils/testconfig"
@@ -146,6 +147,7 @@ func newBackupSvc(t *testing.T, mgrSession gocqlx.Session, client *scyllaclient.
 		},
 		NewTestConfigCacheSvc(t, clusterID, client.Config().Hosts),
 		log.NewDevelopmentWithLevel(zapcore.InfoLevel).Named("backup"),
+		smevent.NopEventLogger,
 	)
 	if err != nil {
 		t.Fatal(err)

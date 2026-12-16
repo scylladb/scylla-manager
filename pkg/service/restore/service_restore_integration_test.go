@@ -34,6 +34,7 @@ import (
 	"github.com/scylladb/scylla-manager/v3/pkg/service/backup"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/repair"
 	. "github.com/scylladb/scylla-manager/v3/pkg/service/restore"
+	"github.com/scylladb/scylla-manager/v3/pkg/smevent"
 	"github.com/scylladb/scylla-manager/v3/pkg/sstable"
 	scyllatable "github.com/scylladb/scylla-manager/v3/pkg/table"
 	. "github.com/scylladb/scylla-manager/v3/pkg/testutils/testhelper"
@@ -195,6 +196,7 @@ func newTestService(t *testing.T, session gocqlx.Session, client *scyllaclient.C
 		},
 		configCacheSvc,
 		log.NewDevelopmentWithLevel(zapcore.ErrorLevel).Named("backup"),
+		smevent.NopEventLogger,
 	)
 	if err != nil {
 		t.Fatal(err)
