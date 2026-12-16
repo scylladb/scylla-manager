@@ -1308,6 +1308,9 @@ func (s *Service) DeleteSnapshot(ctx context.Context, clusterID uuid.UUID, locat
 		s.logger.Info(ctx, "Purging snapshot data on host", "host", h.IP)
 
 		p := newPurger(client, h.IP, s.logger)
+		p.OnManifestDeleted = func(m *backupspec.ManifestInfo) {
+			logManifestDeleted(ctx, s.eventLogger, uuid.Nil, m)
+		}
 		n, err := p.PurgeSnapshotTags(ctx, manifestsByLocation[h.Location], tags, oldest)
 		deletedManifests.Add(int32(n))
 
