@@ -46,17 +46,17 @@ func logManifestDeleted(ctx context.Context, l smevent.EventLogger, runID uuid.U
 	l.LogEvent(ctx, manifestDeletedEvent(runID, m))
 }
 
-// manifestDeletedEvent describes the deleted manifest itself, so TaskID is the task that created it.
+// manifestDeletedEvent describes the deleted manifest itself, so ManifestTaskID is the task that created it.
 func manifestDeletedEvent(runID uuid.UUID, m *backupspec.ManifestInfo) smevent.ManifestDeleted {
 	return smevent.ManifestDeleted{
-		ClusterID:   m.ClusterID,
-		TaskID:      m.TaskID,
-		RunID:       runID,
-		SnapshotTag: m.SnapshotTag,
-		Provider:    m.Location.Provider,
-		Bucket:      m.Location.Path,
-		Path:        m.Path(),
-		DC:          m.DC,
-		NodeID:      m.NodeID,
+		ClusterID:      m.ClusterID,
+		ManifestTaskID: m.TaskID,
+		RunID:          runID,
+		SnapshotTag:    m.SnapshotTag,
+		Provider:       m.Location.Provider,
+		Bucket:         m.Location.Path,
+		Path:           m.Path(),
+		DC:             m.DC,
+		NodeID:         m.NodeID,
 	}
 }

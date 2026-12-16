@@ -116,13 +116,12 @@ Logged for each node manifest deleted from the backup location, right after its 
 * Retention purge checks all manifests of the cluster in the task's backup locations against the retention policy
   of the task which created them, so it can also delete manifests of the cluster's other tasks and of deleted tasks.
 * Snapshots protected by retention lock or event-based hold aren't deleted while they are protected.
-* The manifest file is deleted only after the backup files it references were deleted.
+* The snapshot's backup files are deleted first and its manifest file last. Files still used by other snapshots are kept.
 * It's also logged for manifests for which ``manifest_uploaded`` wasn't logged,
   e.g. manifests uploaded by older versions of ScyllaDB Manager or while events were disabled.
 * It's not logged for temporary manifests of backups which didn't finish, for which ``manifest_uploaded`` isn't logged either.
 * It's not logged when the deletion fails, as the manifest stays in the backup location.
   If the manifest is deleted later, the event is logged then.
-* It can be logged more than once for the same manifest, e.g. when it's deleted by two purges at the same time.
 * It isn't logged if ScyllaDB Manager stops right after deleting the manifest file and before logging the event.
 
 .. list-table::

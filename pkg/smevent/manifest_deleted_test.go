@@ -42,15 +42,15 @@ func TestLogManifestDeleted(t *testing.T) {
 			logger := EventLogger(l)
 
 			logger.LogEvent(t.Context(), ManifestDeleted{
-				ClusterID:   uuid.MustParse("6f1d5c3e-0000-4000-8000-000000000001"),
-				TaskID:      uuid.MustParse("7a2e6d4f-0000-4000-8000-000000000002"),
-				RunID:       tc.runID,
-				SnapshotTag: "sm_20091110230000UTC",
-				Provider:    backupspec.S3,
-				Bucket:      "bucket",
-				Path:        "backup/meta/manifest.json.gz",
-				DC:          "dc1",
-				NodeID:      "node-a",
+				ClusterID:      uuid.MustParse("6f1d5c3e-0000-4000-8000-000000000001"),
+				ManifestTaskID: uuid.MustParse("7a2e6d4f-0000-4000-8000-000000000002"),
+				RunID:          tc.runID,
+				SnapshotTag:    "sm_20091110230000UTC",
+				Provider:       backupspec.S3,
+				Bucket:         "bucket",
+				Path:           "backup/meta/manifest.json.gz",
+				DC:             "dc1",
+				NodeID:         "node-a",
 			})
 
 			if out.String() != tc.expected {
