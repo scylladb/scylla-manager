@@ -689,7 +689,7 @@ github.com/scylladb/gocqlx/v2/table
 # github.com/scylladb/scylla-manager/backupspec v1.1.1-0.20261124095617-b3eb35c1a5f2
 ## explicit; go 1.26.10
 github.com/scylladb/scylla-manager/backupspec
-# github.com/scylladb/scylla-manager/v3/pkg/managerclient v0.0.0-20261126123527-866bd7c162cd
+# github.com/scylladb/scylla-manager/v3/pkg/managerclient v0.0.0-20261209161210-3df2060af010
 ## explicit; go 1.26.10
 github.com/scylladb/scylla-manager/v3/pkg/managerclient
 github.com/scylladb/scylla-manager/v3/pkg/managerclient/table
