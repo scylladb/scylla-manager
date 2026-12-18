@@ -445,29 +445,6 @@ func selectTableAsMap[K, V comparable](t *testing.T, s gocqlx.Session, keyspace,
 	return out
 }
 
-func filteredTables(t *testing.T, s gocqlx.Session, filter []string) []string {
-	f, err := ksfilter.NewFilter(filter)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var (
-		ks, tab string
-		out     []string
-	)
-	it := s.Session.Query("SELECT keyspace_name, table_name FROM system_schema.tables").Iter()
-	for it.Scan(&ks, &tab) {
-		if f.Check(ks, tab) {
-			out = append(out, ks+"."+tab)
-		}
-	}
-
-	if err := it.Close(); err != nil {
-		t.Fatal(err)
-	}
-	return out
-}
-
 func dropNonSuperUsers(t *testing.T, s gocqlx.Session) {
 	var (
 		name  string
