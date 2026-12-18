@@ -84,10 +84,7 @@ func newTablesWorker(ctx context.Context, w worker, repairSvc *repair.Service, t
 		}
 	}
 
-	var hosts []string
-	for _, l := range w.target.locationInfo {
-		hosts = append(hosts, l.AllHosts()...)
-	}
+	hosts := uniqueRestoreHosts(w.target.locationInfo)
 
 	hostToShard, err := w.client.HostsShardCount(ctx, hosts)
 	if err != nil {
@@ -420,4 +417,19 @@ func dcRateLimit(limits []backup.DCLimit, dc string) int {
 		}
 	}
 	return defaultLimit
+}
+
+func uniqueRestoreHosts(locations []LocationInfo) []string {
+	seen := make(map[string]struct{})
+	var hosts []string
+	for _, l := range locations {
+		for _, h := range l.AllHosts() {
+			if _, ok := seen[h]; ok {
+				continue
+			}
+			seen[h] = struct{}{}
+			hosts = append(hosts, h)
+		}
+	}
+	return hosts
 }
