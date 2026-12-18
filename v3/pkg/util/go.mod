@@ -1,6 +1,6 @@
 module github.com/scylladb/scylla-manager/v3/pkg/util
 
-go 1.26.10
+go 1.27.5
 
 require (
 	github.com/cenkalti/backoff/v4 v4.3.0
