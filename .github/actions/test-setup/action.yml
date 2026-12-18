@@ -32,6 +32,7 @@ runs:
   using: "composite"
   steps:
     - name: Set up Go
+      id: setup-go
       uses: actions/setup-go@v6
       with:
         go-version-file: ${{ inputs.go-version-file }}
@@ -43,8 +44,8 @@ runs:
       id: cache-dependencies
       with:
         path: ~/work/scylla-manager/scylla-manager/bin
-        # Keyed only on the installer: the pinned tools do not depend on go.mod/go.sum.
-        key: ${{ runner.os }}-${{ hashFiles('install-dependencies.sh') }}
+        # The tools are built with the set up Go, so its version is part of the key.
+        key: ${{ runner.os }}-go${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('install-dependencies.sh') }}
 
     - name: Install dependencies
       if: steps.cache-dependencies.outputs.cache-hit != 'true'
