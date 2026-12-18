@@ -37,7 +37,7 @@ echo "==> Installing Go packages at ${LOCAL_BIN}"
 export GOBIN=${LOCAL_BIN}
 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2
 go install github.com/goreleaser/goreleaser@v1.14.1
-go install github.com/go-enry/go-license-detector/v4/cmd/license-detector@latest
+go install github.com/go-enry/go-license-detector/v4/cmd/license-detector@v4.3.1
 go install github.com/golang/mock/mockgen@v1.6.0
 go install github.com/scylladb/gocqlx/v2/cmd/schemagen@v2.6.0
 go install golang.org/x/tools/cmd/stress@v0.2.0
