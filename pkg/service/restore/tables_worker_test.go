@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 )
 
 func TestUniqueRestoreHostsAcrossLocations(t *testing.T) {
@@ -15,7 +16,8 @@ func TestUniqueRestoreHostsAcrossLocations(t *testing.T) {
 	}
 	got := uniqueRestoreHosts(locations)
 	want := []string{"10.0.0.1", "10.0.0.2", "10.0.0.3"}
-	if diff := cmp.Diff(want, got); diff != "" {
+	// AllHosts returns hosts in random order, so compare them unordered.
+	if diff := cmp.Diff(want, got, cmpopts.SortSlices(func(a, b string) bool { return a < b })); diff != "" {
 		t.Fatalf("hosts mismatch (-want +got):\n%s", diff)
 	}
 }
