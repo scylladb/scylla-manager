@@ -128,6 +128,11 @@ const (
 	// containing a part of the actual data stored in the database.
 	ComponentData ComponentSuffix = "Data.db"
 
+	// ComponentParquetData is the SSTable data file in the Apache Parquet format.
+	// A `mu` SSTable has either this component or ComponentData. Such an SSTable
+	// has no ComponentCompressionInfo and no ComponentCRC.
+	ComponentParquetData ComponentSuffix = "Data.parquet"
+
 	// ComponentIndex of the row keys with pointers to their positions in the data file.
 	ComponentIndex ComponentSuffix = "Index.db"
 
