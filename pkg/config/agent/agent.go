@@ -107,16 +107,7 @@ func (c Config) HasTLSCert() bool {
 
 // Obfuscate returns Config with secrets replaced with ******.
 func Obfuscate(c Config) Config {
-	secrets := []*string{
-		&c.AuthToken,
-		&c.S3.AccessKeyID,
-		&c.S3.SecretAccessKey,
-		&c.S3.SseCustomerKey,
-		&c.GCS.Token,
-		&c.GCS.ClientSecret,
-		&c.GCS.ServiceAccountCredentials,
-		&c.Azure.Key,
-	}
+	secrets := append([]*string{&c.AuthToken}, rclone.SecretOptions(&c.S3, &c.GCS, &c.Azure)...)
 	for _, s := range secrets {
 		*s = strings.Repeat("*", len(*s))
 	}

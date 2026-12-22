@@ -5,6 +5,7 @@ package rclone
 import (
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/pkg/errors"
@@ -107,6 +108,24 @@ func RegisterAzureProvider(opts AzureOptions) error {
 	return errors.Wrap(registerProvider(name, backend, opts), "register provider")
 }
 
+// secretOptionSubstrings mask credentials in provider registration log.
+var secretOptionSubstrings = []string{"secret", "key", "token", "credential", "sas_url"}
+
+// SecretOptions returns credentials masked in agent config log.
+func SecretOptions(s3 *S3Options, gcs *GCSOptions, azure *AzureOptions) []*string {
+	return []*string{
+		&s3.AccessKeyID,
+		&s3.SecretAccessKey,
+		&s3.SseCustomerKey,
+		&s3.SessionToken,
+		&gcs.Token,
+		&gcs.ClientSecret,
+		&gcs.ServiceAccountCredentials,
+		&azure.Key,
+		&azure.SasUrl,
+	}
+}
+
 func registerProvider(name, backend string, options any) error {
 	var (
 		m     = reflectx.NewMapper("yaml").FieldMap(reflect.ValueOf(options))
@@ -121,7 +140,7 @@ func registerProvider(name, backend string, options any) error {
 	for key, rval := range m {
 		if s := rval.String(); s != "" {
 			errs = multierr.Append(errs, fs.ConfigFileSet(name, key, s))
-			if strings.Contains(key, "secret") || strings.Contains(key, "key") {
+			if slices.ContainsFunc(secretOptionSubstrings, func(sub string) bool { return strings.Contains(key, sub) }) {
 				extra = append(extra, key+"="+strings.Repeat("*", len(s)))
 			} else {
 				extra = append(extra, key+"="+s)
