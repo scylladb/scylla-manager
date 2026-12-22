@@ -16,7 +16,7 @@ on:
       action:
         required: true
         type: choice
-        options: [opened, ready_for_review, review_requested, labeled, unlabeled, closed]
+        options: [opened, edited, ready_for_review, review_requested, labeled, unlabeled, closed]
       label:
         description: 'For labeled/unlabeled: the label'
         default: ''
