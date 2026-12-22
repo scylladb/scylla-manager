@@ -16,7 +16,7 @@ import (
 	"github.com/scylladb/scylla-manager/v3/pkg/service/healthcheck"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/repair"
 	"github.com/scylladb/scylla-manager/v3/pkg/smevent"
-	"github.com/scylladb/scylla-manager/v3/pkg/util/cfgutil"
+	"github.com/scylladb/scylla-manager/v3/pkg/util2/cfgutil"
 )
 
 // DBConfig specifies Scylla Manager backend database configuration options.

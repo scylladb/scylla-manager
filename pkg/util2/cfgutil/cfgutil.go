@@ -16,7 +16,7 @@ import (
 // Missing files will not cause an error but will just be skipped.
 // After parsing all files any top level structs which are empty will be
 // replaced by their value from def.
-func ParseYAML(target, def interface{}, files ...string) error {
+func ParseYAML(target, def any, files ...string) error {
 	opts, err := fileOpts(files)
 	if err != nil {
 		return err
@@ -29,7 +29,7 @@ func ParseYAML(target, def interface{}, files ...string) error {
 	return mergeZeroStructs(target, def)
 }
 
-func mergeZeroStructs(dst, src interface{}) error {
+func mergeZeroStructs(dst, src any) error {
 	d := reflect.ValueOf(dst).Elem()
 	s := reflect.ValueOf(src)
 
@@ -37,7 +37,7 @@ func mergeZeroStructs(dst, src interface{}) error {
 		return errors.New("cannot merge structs of differing types")
 	}
 
-	for i := 0; i < d.NumField(); i++ {
+	for i := range d.NumField() {
 		field := d.Field(i)
 		if field.Kind() == reflect.Struct && field.IsZero() {
 			field.Set(s.Field(i))
@@ -50,7 +50,7 @@ func mergeZeroStructs(dst, src interface{}) error {
 // PermissiveParseYAML is a variant of ParseYAML that disables gopkg.in/yaml.v2's strict mode
 //
 // DO NOT USE.
-func PermissiveParseYAML(target interface{}, files ...string) error {
+func PermissiveParseYAML(target any, files ...string) error {
 	opts, err := fileOpts(files)
 	if err != nil {
 		return err
@@ -59,7 +59,7 @@ func PermissiveParseYAML(target interface{}, files ...string) error {
 	return parseYaml(target, opts)
 }
 
-func parseYaml(target interface{}, opts []config.YAMLOption) error {
+func parseYaml(target any, opts []config.YAMLOption) error {
 	cfg, err := config.NewYAML(opts...)
 	if err != nil {
 		return err
