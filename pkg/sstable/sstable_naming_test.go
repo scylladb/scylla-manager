@@ -46,6 +46,14 @@ func TestSExtractID(t *testing.T) {
 			expected: "3g7k_098r_4wtqo2asamoc1i8h9n",
 		},
 		{
+			in:       "mu-3g7k_098r_4wtqo2asamoc1i8h9n-big-Partitions.db",
+			expected: "3g7k_098r_4wtqo2asamoc1i8h9n",
+		},
+		{
+			in:       "mu-7-big-Rows.db",
+			expected: "7",
+		},
+		{
 			in:       "la-7-big-TOC.txt",
 			expected: "7",
 		},
@@ -108,6 +116,10 @@ func TestReplaceID(t *testing.T) {
 		{
 			in:       "me-17-big-Digest.crc32",
 			expected: "me-1-big-Digest.crc32",
+		},
+		{
+			in:       "mu-7-big-Rows.db",
+			expected: "mu-1-big-Rows.db",
 		},
 		{
 			in:       "keyspace1-standard1-ka-7-CRC.db",

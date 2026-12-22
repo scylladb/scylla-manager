@@ -11,8 +11,8 @@ import (
 )
 
 var (
-	regexNewLaMx = regexp.MustCompile(`(la|m[cdest])-([^-]+)-(\w+)-(.*)`)
-	regexLaMx    = regexp.MustCompile(`(la|m[cdest])-(\d+)-(\w+)-(.*)`)
+	regexNewLaMx = regexp.MustCompile(`(la|m[cdestu])-([^-]+)-(\w+)-(.*)`)
+	regexLaMx    = regexp.MustCompile(`(la|m[cdestu])-(\d+)-(\w+)-(.*)`)
 	regexAnyLaMx = regexp.MustCompile(`([A-Za-z]{2})-((?P<days>[0-9a-z]{4})_(?P<seconds>[0-9a-z]{4})_(?P<decimicrosecs>[0-9a-z]{5})(?P<msb>[0-9a-z]{13}))-(\w+)-(.*)`)
 	regexKa      = regexp.MustCompile(`(\w+)-(\w+)-ka-(\d+)-(.*)`)
 )
@@ -22,7 +22,7 @@ const alphabet = "0123456789abcdefghijklmnopqrstuvwxyz"
 // ExtractID returns ID from SSTable name in a form string integer or UUID:
 // me-3g7k_098r_4wtqo2asamoc1i8h9n-big-CRC.db -> 3g7k_098r_4wtqo2asamoc1i8h9n
 // me-7-big-TOC.txt -> 7
-// Supported SSTable format versions are: "mc", "md", "me", "ms", "mt", "la", "ka".
+// Supported SSTable format versions are: "mc", "md", "me", "ms", "mt", "mu", "la", "ka".
 // Scylla code validating SSTable format can be found here:
 // https://github.com/scylladb/scylladb/blob/decbc841b749d8dd3e2ddd4be4817c57d905eff2/sstables/sstables.cc#L2115-L2117
 func ExtractID(sstable string) (string, error) {
@@ -58,7 +58,7 @@ func replaceID(sstable, newID string) string {
 }
 
 func unknownSSTableError(sstable string) error {
-	return errors.Errorf("unknown SSTable format version: %s. Supported versions are: 'mc', 'md', 'me', 'ms', 'mt', 'la', 'ka'", sstable)
+	return errors.Errorf("unknown SSTable format version: %s. Supported versions are: 'mc', 'md', 'me', 'ms', 'mt', 'mu', 'la', 'ka'", sstable)
 }
 
 // RenameSStables resolves sstable file name conflicts replacing id in the names with unique id value.
