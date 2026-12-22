@@ -4,12 +4,17 @@ package cluster
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"encoding/pem"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/gocql/gocql"
 	"github.com/google/go-cmp/cmp"
 	"github.com/pkg/errors"
@@ -240,5 +245,137 @@ func assertPresentedCert(t *testing.T, certs []tls.Certificate, goldenPEM []byte
 	golden, _ := pem.Decode(goldenPEM)
 	if !bytes.Equal(certs[0].Certificate[0], golden.Bytes) {
 		t.Fatal("Unexpected client certificate")
+	}
+}
+
+func TestAlternatorCredentials(t *testing.T) {
+	clusterID := uuid.MustRandom()
+	creds := &secrets.AlternatorCreds{
+		ClusterID:       clusterID,
+		AccessKeyID:     "id",
+		SecretAccessKey: "secret",
+	}
+
+	table := []struct {
+		Name   string
+		Creds  *secrets.AlternatorCreds
+		Golden *aws.Credentials
+	}{
+		{
+			Name: "no creds",
+		},
+		{
+			Name:  "creds",
+			Creds: creds,
+			Golden: &aws.Credentials{
+				AccessKeyID:     creds.AccessKeyID,
+				SecretAccessKey: creds.SecretAccessKey,
+			},
+		},
+	}
+
+	for _, test := range table {
+		t.Run(test.Name, func(t *testing.T) {
+			s := &Service{secretsStore: memStore{}}
+			if test.Creds != nil {
+				if err := s.secretsStore.Put(test.Creds); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			provider, err := s.alternatorCredentials(clusterID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got *aws.Credentials
+			if provider != nil {
+				v, err := provider.Retrieve(context.Background())
+				if err != nil {
+					t.Fatal(err)
+				}
+				got = &v
+			}
+			if diff := cmp.Diff(test.Golden, got); diff != "" {
+				t.Fatal(diff)
+			}
+		})
+	}
+}
+
+func TestCheckAlternatorCredentials(t *testing.T) {
+	const (
+		tables       = `{"TableNames":[]}`
+		missingToken = `{"__type":"com.amazonaws.dynamodb.v20120810#MissingAuthenticationTokenException","message":"Authorization header is mandatory for signature verification"}`
+	)
+	creds := aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
+		return aws.Credentials{AccessKeyID: "id", SecretAccessKey: "secret"}, nil
+	})
+
+	table := []struct {
+		Name           string
+		NodeInfo       scyllaclient.NodeInfo
+		Credentials    aws.CredentialsProvider
+		StatusCode     int
+		Body           string
+		GoldenRequests int
+		Golden         error
+	}{
+		{
+			Name:       "creds not required, not set",
+			StatusCode: http.StatusBadRequest,
+			Body:       missingToken,
+		},
+		{
+			Name:        "creds required, set",
+			NodeInfo:    scyllaclient.NodeInfo{AlternatorEnforceAuthorization: true},
+			Credentials: creds,
+			StatusCode:  http.StatusBadRequest,
+			Body:        missingToken,
+		},
+		{
+			Name:           "creds required, not set, request accepted",
+			NodeInfo:       scyllaclient.NodeInfo{AlternatorEnforceAuthorization: true},
+			StatusCode:     http.StatusOK,
+			Body:           tables,
+			GoldenRequests: 1,
+		},
+		{
+			Name:           "creds required, not set, request rejected",
+			NodeInfo:       scyllaclient.NodeInfo{AlternatorEnforceAuthorization: true},
+			StatusCode:     http.StatusBadRequest,
+			Body:           missingToken,
+			GoldenRequests: 1,
+			Golden:         ErrNoAlternatorCredentials,
+		},
+	}
+
+	for _, test := range table {
+		t.Run(test.Name, func(t *testing.T) {
+			requests := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				requests++
+				w.Header().Set("Content-Type", "application/x-amz-json-1.0")
+				w.WriteHeader(test.StatusCode)
+				_, _ = w.Write([]byte(test.Body))
+			}))
+			defer srv.Close()
+
+			cfg := aws.Config{
+				BaseEndpoint: aws.String(srv.URL),
+				Region:       "scylla",
+				Credentials:  test.Credentials,
+			}
+
+			err := checkAlternatorCredentials(context.Background(), dynamodb.NewFromConfig(cfg), cfg, &test.NodeInfo)
+			if !errors.Is(err, test.Golden) {
+				t.Fatalf("Expected err %v got %v", test.Golden, err)
+			}
+			if test.Golden != nil && !strings.Contains(err.Error(), "MissingAuthenticationTokenException") {
+				t.Fatalf("Expected err to keep the cause got %v", err)
+			}
+			if requests != test.GoldenRequests {
+				t.Fatalf("Expected %d requests got %d", test.GoldenRequests, requests)
+			}
+		})
 	}
 }
