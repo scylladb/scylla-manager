@@ -1,0 +1,30 @@
+# Records a pull_request event for pr-events.yaml (Jira sync).
+# Runs with no permissions and no secrets, so it is safe for fork PRs.
+# Replaces the pull_request_target caller (CLOUD-6757).
+name: PR event
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, review_requested, labeled, unlabeled, closed]
+
+permissions: {}
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+          REVIEWER: ${{ github.event.requested_reviewer.login }}
+        run: |
+          mkdir pr-event
+          echo "$PR_NUMBER" > pr-event/number
+          echo "$ACTION" > pr-event/action
+          echo "$LABEL" > pr-event/label
+          echo "$REVIEWER" > pr-event/requested_reviewer
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pr-event
+          path: pr-event/
