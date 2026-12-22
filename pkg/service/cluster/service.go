@@ -956,7 +956,24 @@ func (s *Service) GetAlternatorClient(ctx context.Context, clusterID uuid.UUID, 
 	if err != nil {
 		return nil, errors.Wrap(err, "create alternator client config")
 	}
-	return dynamodb.NewFromConfig(cfg), nil
+	alternatorClient := dynamodb.NewFromConfig(cfg)
+	if err := checkAlternatorCredentials(ctx, alternatorClient, cfg, ni); err != nil {
+		return nil, err
+	}
+	return alternatorClient, nil
+}
+
+// checkAlternatorCredentials sends a request to the node requiring unregistered credentials,
+// and blames its failure on lacking them.
+func checkAlternatorCredentials(ctx context.Context, client *dynamodb.Client, cfg aws.Config, ni *scyllaclient.NodeInfo) error {
+	if cfg.Credentials != nil || !ni.AlternatorEnforceAuthorization {
+		return nil
+	}
+	_, err := client.ListTables(ctx, &dynamodb.ListTablesInput{Limit: aws.Int32(1)})
+	if err != nil {
+		return fmt.Errorf("%w: %w", err, ErrNoAlternatorCredentials)
+	}
+	return nil
 }
 
 // alternatorClientConfig return aws.Config used for creating *dynamodb.DynamoDB for communicating with alternator API.
@@ -988,11 +1005,10 @@ func (s *Service) alternatorClientConfig(ctx context.Context, clusterID uuid.UUI
 		},
 	}
 
-	if ni.AlternatorEnforceAuthorization {
-		cfg.Credentials, err = s.alternatorCredentials(clusterID)
-		if err != nil {
-			return aws.Config{}, errors.Wrap(err, "get alternator credentials")
-		}
+	// Requests are signed whenever credentials are registered
+	cfg.Credentials, err = s.alternatorCredentials(clusterID)
+	if err != nil {
+		return aws.Config{}, errors.Wrap(err, "get alternator credentials")
 	}
 
 	return cfg, nil
@@ -1027,7 +1043,7 @@ func (s *Service) alternatorCredentials(clusterID uuid.UUID) (aws.CredentialsPro
 	c := secrets.AlternatorCreds{ClusterID: clusterID}
 	err := s.secretsStore.Get(&c)
 	if errors.Is(err, util.ErrNotFound) {
-		return nil, ErrNoAlternatorCredentials
+		return nil, nil // nolint: nilnil
 	}
 	if err != nil {
 		return nil, errors.Wrap(err, "get credentials from secrets store")
