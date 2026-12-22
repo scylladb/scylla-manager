@@ -1,0 +1,5 @@
+auth_token: ""
+prometheus: :5090
+cpu: -1
+logger:
+  mode: stderr
