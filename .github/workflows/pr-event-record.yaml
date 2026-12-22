@@ -5,7 +5,7 @@ name: PR event
 
 on:
   pull_request:
-    types: [opened, ready_for_review, review_requested, labeled, unlabeled, closed]
+    types: [opened, edited, ready_for_review, review_requested, labeled, unlabeled, closed]
 
 permissions: {}
 
