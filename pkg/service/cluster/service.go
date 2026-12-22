@@ -562,7 +562,7 @@ func (s *Service) PutCluster(ctx context.Context, c *Cluster) (err error) {
 	session, err := s.GetSession(ctx, c.ID)
 	if err != nil {
 		s.logger.Info(ctx, "WARNING! Cannot create CQL session to the cluster. It will affect backup/restore/healthcheck services.",
-			"cluster_id", c.ID)
+			"cluster_id", c.ID, "error", err)
 	} else {
 		session.Close()
 	}
