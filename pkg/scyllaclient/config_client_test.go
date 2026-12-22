@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -286,6 +287,144 @@ func TestConfigOptionIsNotSupported(t *testing.T) {
 
 	if diff := cmp.Diff(nodeInfo, &goldenNodeInfo, diffOpts...); diff != "" {
 		t.Fatal(diff)
+	}
+}
+
+func TestNodeInfoClientEncryptionEnabled(t *testing.T) {
+	t.Parallel()
+
+	table := []struct {
+		Enabled string
+		Golden  bool
+	}{
+		{Enabled: "", Golden: false},
+		{Enabled: "false", Golden: false},
+		{Enabled: "0", Golden: false},
+		{Enabled: "true", Golden: true},
+		{Enabled: "True", Golden: true},
+		{Enabled: "1", Golden: true},
+	}
+
+	for _, test := range table {
+		t.Run(test.Enabled, func(t *testing.T) {
+			t.Parallel()
+
+			h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				option := path.Base(r.URL.Path)
+				if option != "client_encryption_options" {
+					scyllaclienttest.SendFile(t, w, "testdata/scylla_api/v2_config_"+option+".json")
+					return
+				}
+				ceo := scyllaclient.ClientEncryptionOptions{
+					Enabled: test.Enabled,
+				}
+				if err := json.NewEncoder(w).Encode(ceo); err != nil {
+					t.Error(err)
+				}
+			})
+			client, closeServer := scyllaclienttest.NewFakeScyllaV2ServerWithHandler(t, h)
+			defer closeServer()
+
+			ni, err := client.NodeInfo(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ni.ClientEncryptionEnabled != test.Golden {
+				t.Fatalf("Expected %v got %v", test.Golden, ni.ClientEncryptionEnabled)
+			}
+		})
+	}
+}
+
+func TestNodeInfoClientEncryptionRequireAuth(t *testing.T) {
+	t.Parallel()
+
+	table := []struct {
+		RequireClientAuth string
+		Golden            bool
+	}{
+		{RequireClientAuth: "", Golden: false},
+		{RequireClientAuth: "false", Golden: false},
+		{RequireClientAuth: "optional", Golden: false},
+		{RequireClientAuth: "true", Golden: true},
+		{RequireClientAuth: "True", Golden: true},
+		{RequireClientAuth: "1", Golden: true},
+	}
+
+	for _, test := range table {
+		t.Run(test.RequireClientAuth, func(t *testing.T) {
+			t.Parallel()
+
+			h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				option := path.Base(r.URL.Path)
+				if option != "client_encryption_options" {
+					scyllaclienttest.SendFile(t, w, "testdata/scylla_api/v2_config_"+option+".json")
+					return
+				}
+				ceo := scyllaclient.ClientEncryptionOptions{
+					Enabled:           "true",
+					RequireClientAuth: test.RequireClientAuth,
+				}
+				if err := json.NewEncoder(w).Encode(ceo); err != nil {
+					t.Error(err)
+				}
+			})
+			client, closeServer := scyllaclienttest.NewFakeScyllaV2ServerWithHandler(t, h)
+			defer closeServer()
+
+			ni, err := client.NodeInfo(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ni.ClientEncryptionRequireAuth != test.Golden {
+				t.Fatalf("Expected %v got %v", test.Golden, ni.ClientEncryptionRequireAuth)
+			}
+		})
+	}
+}
+
+func TestCQLPasswordProtectionEnabled(t *testing.T) {
+	t.Parallel()
+
+	table := []struct {
+		Authenticator string
+		Golden        bool
+	}{
+		{Authenticator: "AllowAllAuthenticator", Golden: false},
+		{Authenticator: "org.apache.cassandra.auth.AllowAllAuthenticator", Golden: false},
+		{Authenticator: "PasswordAuthenticator", Golden: true},
+		{Authenticator: "org.apache.cassandra.auth.PasswordAuthenticator", Golden: true},
+		{Authenticator: "com.scylladb.auth.SaslauthdAuthenticator", Golden: true},
+		{Authenticator: "com.scylladb.auth.TransitionalAuthenticator", Golden: true},
+		{Authenticator: "CertificateAuthenticator", Golden: false},
+		{Authenticator: "com.scylladb.auth.CertificateAuthenticator", Golden: false},
+		{Authenticator: "CertificateOrPasswordAuthenticator", Golden: false},
+		{Authenticator: "com.scylladb.auth.CertificateOrPasswordAuthenticator", Golden: false},
+	}
+
+	for _, test := range table {
+		t.Run(test.Authenticator, func(t *testing.T) {
+			t.Parallel()
+
+			h := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if err := json.NewEncoder(w).Encode(test.Authenticator); err != nil {
+					t.Error(err)
+				}
+			})
+			client, closeServer := scyllaclienttest.NewFakeScyllaV2ServerWithHandler(t, h)
+			defer closeServer()
+
+			v, err := client.CQLPasswordProtectionEnabled(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v != test.Golden {
+				t.Fatalf("Expected %v got %v", test.Golden, v)
+			}
+		})
 	}
 }
 

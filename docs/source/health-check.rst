@@ -151,7 +151,14 @@ ScyllaDB Alternator Health Check
 
 .. versionadded:: 2.2 ScyllaDB Manager
 
-If Alternator is enabled it will check the ScyllaDB Alternator API connectivity for all nodes in parallel. In ScyllaDB 4.0, it uses simplified ping checking if the socket is open and if it’s responding. In ScyllaDB 4.1+, it queries the system table.
+If Alternator is enabled it will check the ScyllaDB Alternator API connectivity for all nodes in parallel.
+
+You may specify Alternator ``alternator-access-key-id`` and ``alternator-secret-access-key`` flags when adding cluster to ScyllaDB Manager using :ref:`sctool cluster add <cluster-add>` command.
+It's also possible to add or change that using :ref:`sctool cluster update <cluster-update>` command.
+Once ScyllaDB Manager has Alternator credentials to the cluster, when performing a health check, it would send a signed ``ListTables`` request to each node.
+It requires valid credentials, but no permissions. Nodes rejecting the credentials are reported as ``UNAUTHORIZED``.
+
+Without Alternator credentials, it uses simplified ping checking if the socket is open and if it’s responding.
 
 Please check the ScyllaDB Manager :ref:`configuration-file` to adjust timeouts for your cluster.
 

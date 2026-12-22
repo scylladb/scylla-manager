@@ -5,6 +5,7 @@ package cfgutil
 import (
 	"os"
 	"reflect"
+	"strings"
 
 	"github.com/pkg/errors"
 	"go.uber.org/config"
@@ -15,21 +16,22 @@ import (
 // It will overwrite any conflicting keys by the keys in the subsequent files.
 // Missing files will not cause an error but will just be skipped.
 // After parsing all files any top level structs which are empty will be
-// replaced by their value from def.
-func ParseYAML(target, def interface{}, files ...string) error {
+// replaced by their value from def, unless files set them explicitly.
+func ParseYAML(target, def any, files ...string) error {
 	opts, err := fileOpts(files)
 	if err != nil {
 		return err
 	}
 
-	if err := parseYaml(target, opts); err != nil {
+	cfg, err := parseYaml(target, opts)
+	if err != nil {
 		return err
 	}
 
-	return mergeZeroStructs(target, def)
+	return mergeZeroStructs(target, def, cfg)
 }
 
-func mergeZeroStructs(dst, src interface{}) error {
+func mergeZeroStructs(dst, src any, cfg *config.YAML) error {
 	d := reflect.ValueOf(dst).Elem()
 	s := reflect.ValueOf(src)
 
@@ -37,34 +39,52 @@ func mergeZeroStructs(dst, src interface{}) error {
 		return errors.New("cannot merge structs of differing types")
 	}
 
-	for i := 0; i < d.NumField(); i++ {
+	for i := range d.NumField() {
 		field := d.Field(i)
-		if field.Kind() == reflect.Struct && field.IsZero() {
-			field.Set(s.Field(i))
+		if field.Kind() != reflect.Struct || !field.IsZero() {
+			continue
 		}
+		// Keep struct explicitly set to zero values
+		var v any
+		if err := cfg.Get(yamlKey(d.Type().Field(i))).Populate(&v); err != nil {
+			return err
+		}
+		if v != nil {
+			continue
+		}
+		field.Set(s.Field(i))
 	}
 
 	return nil
 }
 
+func yamlKey(f reflect.StructField) string {
+	key, _, _ := strings.Cut(f.Tag.Get("yaml"), ",")
+	if key == "" {
+		key = strings.ToLower(f.Name)
+	}
+	return key
+}
+
 // PermissiveParseYAML is a variant of ParseYAML that disables gopkg.in/yaml.v2's strict mode
 //
 // DO NOT USE.
-func PermissiveParseYAML(target interface{}, files ...string) error {
+func PermissiveParseYAML(target any, files ...string) error {
 	opts, err := fileOpts(files)
 	if err != nil {
 		return err
 	}
 	opts = append(opts, config.Permissive())
-	return parseYaml(target, opts)
+	_, err = parseYaml(target, opts)
+	return err
 }
 
-func parseYaml(target interface{}, opts []config.YAMLOption) error {
+func parseYaml(target any, opts []config.YAMLOption) (*config.YAML, error) {
 	cfg, err := config.NewYAML(opts...)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return cfg.Get(config.Root).Populate(target)
+	return cfg, cfg.Get(config.Root).Populate(target)
 }
 
 func fileOpts(files []string) ([]config.YAMLOption, error) {

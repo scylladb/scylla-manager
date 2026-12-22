@@ -562,7 +562,7 @@ func (s *Service) PutCluster(ctx context.Context, c *Cluster) (err error) {
 	session, err := s.GetSession(ctx, c.ID)
 	if err != nil {
 		s.logger.Info(ctx, "WARNING! Cannot create CQL session to the cluster. It will affect backup/restore/healthcheck services.",
-			"cluster_id", c.ID)
+			"cluster_id", c.ID, "error", err)
 	} else {
 		session.Close()
 	}
@@ -848,14 +848,29 @@ func (s *Service) GetSession(ctx context.Context, clusterID uuid.UUID, opts ...S
 	if err != nil {
 		return session, errors.Wrap(err, "fetch node info")
 	}
-	if err := s.extendClusterConfigWithAuthentication(clusterID, ni, cfg); err != nil {
+	if err := s.extendClusterConfigWithAuthentication(clusterID, cfg); err != nil {
 		return session, err
 	}
 	if err := s.extendClusterConfigWithTLS(clusterInfo, ni, cfg); err != nil {
 		return session, err
 	}
 
-	return gocqlx.WrapSession(cfg.CreateSession())
+	session, err = gocqlx.WrapSession(cfg.CreateSession())
+	if err != nil {
+		return session, explainSessionError(err, ni, cfg)
+	}
+	return session, nil
+}
+
+// explainSessionError blames failed session creation on lacking credentials required by the node.
+func explainSessionError(err error, ni *scyllaclient.NodeInfo, cfg *gocql.ClusterConfig) error {
+	if cfg.Authenticator == nil && ni.CqlPasswordProtected {
+		return fmt.Errorf("%w: %w", err, ErrNoCQLCredentials)
+	}
+	if cfg.SslOpts != nil && len(cfg.SslOpts.Certificates) == 0 && ni.ClientEncryptionRequireAuth {
+		return fmt.Errorf("%w: %w", err, ErrNoTLSIdentity)
+	}
+	return err
 }
 
 // ErrNoCQLCredentials is returned when cluster CQL credentials are required to create session,
@@ -863,44 +878,62 @@ func (s *Service) GetSession(ctx context.Context, clusterID uuid.UUID, opts ...S
 var ErrNoCQLCredentials = errors.New("cluster requires CQL authentication but username/password was not set. " +
 	"Use 'sctool cluster update --username --password' for adding them")
 
-func (s *Service) extendClusterConfigWithAuthentication(clusterID uuid.UUID, ni *scyllaclient.NodeInfo, cfg *gocql.ClusterConfig) error {
-	if ni.CqlPasswordProtected {
-		credentials := secrets.CQLCreds{
-			ClusterID: clusterID,
-		}
-		err := s.secretsStore.Get(&credentials)
-		if errors.Is(err, util.ErrNotFound) {
-			return ErrNoCQLCredentials
-		}
-		if err != nil {
-			return errors.Wrap(err, "get credentials")
-		}
+func (s *Service) extendClusterConfigWithAuthentication(clusterID uuid.UUID, cfg *gocql.ClusterConfig) error {
+	credentials := secrets.CQLCreds{
+		ClusterID: clusterID,
+	}
+	err := s.secretsStore.Get(&credentials)
+	if errors.Is(err, util.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return errors.Wrap(err, "get credentials")
+	}
 
-		cfg.Authenticator = gocql.PasswordAuthenticator{
-			Username: credentials.Username,
-			Password: credentials.Password,
-		}
+	// Credentials are sent only when the node asks for them
+	cfg.Authenticator = gocql.PasswordAuthenticator{
+		Username: credentials.Username,
+		Password: credentials.Password,
 	}
 	return nil
 }
 
 func (s *Service) extendClusterConfigWithTLS(cluster *Cluster, ni *scyllaclient.NodeInfo, cfg *gocql.ClusterConfig) error {
 	if ni.ClientEncryptionEnabled && !cluster.ForceTLSDisabled {
-		cfg.SslOpts = &gocql.SslOptions{
-			Config: &tls.Config{
-				InsecureSkipVerify: true,
-			},
+		tlsConfig, err := CQLTLSConfig(s.secretsStore, cluster.ID)
+		if err != nil {
+			return err
 		}
-		if ni.ClientEncryptionRequireAuth {
-			keyPair, err := s.loadTLSIdentity(cluster.ID)
-			if err != nil {
-				return err
-			}
-			cfg.SslOpts.Certificates = []tls.Certificate{keyPair}
+		cfg.SslOpts = &gocql.SslOptions{
+			Config: tlsConfig,
 		}
 	}
 
 	return nil
+}
+
+// CQLTLSConfig returns TLS config for CQL connections to the cluster.
+// Registered TLS identity is presented whenever the node asks for it.
+func CQLTLSConfig(secretsStore store.Store, clusterID uuid.UUID) (*tls.Config, error) {
+	cfg := &tls.Config{
+		InsecureSkipVerify: true,
+	}
+
+	identity := secrets.TLSIdentity{ClusterID: clusterID}
+	err := secretsStore.Get(&identity)
+	if errors.Is(err, util.ErrNotFound) {
+		return cfg, nil
+	}
+	if err != nil {
+		return nil, errors.Wrap(err, "get TLS/SSL identity")
+	}
+
+	keyPair, err := tls.X509KeyPair(identity.Cert, identity.PrivateKey)
+	if err != nil {
+		return nil, errors.Wrap(err, "invalid TLS/SSL user key pair")
+	}
+	cfg.Certificates = []tls.Certificate{keyPair}
+	return cfg, nil
 }
 
 // AlternatorClientFunc returns alternator client for given cluster ID.
@@ -923,7 +956,24 @@ func (s *Service) GetAlternatorClient(ctx context.Context, clusterID uuid.UUID, 
 	if err != nil {
 		return nil, errors.Wrap(err, "create alternator client config")
 	}
-	return dynamodb.NewFromConfig(cfg), nil
+	alternatorClient := dynamodb.NewFromConfig(cfg)
+	if err := checkAlternatorCredentials(ctx, alternatorClient, cfg, ni); err != nil {
+		return nil, err
+	}
+	return alternatorClient, nil
+}
+
+// checkAlternatorCredentials sends a request to the node requiring unregistered credentials,
+// and blames its failure on lacking them.
+func checkAlternatorCredentials(ctx context.Context, client *dynamodb.Client, cfg aws.Config, ni *scyllaclient.NodeInfo) error {
+	if cfg.Credentials != nil || !ni.AlternatorEnforceAuthorization {
+		return nil
+	}
+	_, err := client.ListTables(ctx, &dynamodb.ListTablesInput{Limit: aws.Int32(1)})
+	if err != nil {
+		return fmt.Errorf("%w: %w", err, ErrNoAlternatorCredentials)
+	}
+	return nil
 }
 
 // alternatorClientConfig return aws.Config used for creating *dynamodb.DynamoDB for communicating with alternator API.
@@ -955,11 +1005,10 @@ func (s *Service) alternatorClientConfig(ctx context.Context, clusterID uuid.UUI
 		},
 	}
 
-	if ni.AlternatorEnforceAuthorization {
-		cfg.Credentials, err = s.alternatorCredentials(clusterID)
-		if err != nil {
-			return aws.Config{}, errors.Wrap(err, "get alternator credentials")
-		}
+	// Requests are signed whenever credentials are registered
+	cfg.Credentials, err = s.alternatorCredentials(clusterID)
+	if err != nil {
+		return aws.Config{}, errors.Wrap(err, "get alternator credentials")
 	}
 
 	return cfg, nil
@@ -994,7 +1043,7 @@ func (s *Service) alternatorCredentials(clusterID uuid.UUID) (aws.CredentialsPro
 	c := secrets.AlternatorCreds{ClusterID: clusterID}
 	err := s.secretsStore.Get(&c)
 	if errors.Is(err, util.ErrNotFound) {
-		return nil, ErrNoAlternatorCredentials
+		return nil, nil // nolint: nilnil
 	}
 	if err != nil {
 		return nil, errors.Wrap(err, "get credentials from secrets store")
@@ -1007,29 +1056,10 @@ func (s *Service) alternatorCredentials(clusterID uuid.UUID) (aws.CredentialsPro
 	}), nil
 }
 
-// ErrNoTLSIdentity is returned when cluster TSL/SSL key/cert is required to create session,
+// ErrNoTLSIdentity is returned when cluster TLS/SSL key/cert is required to create session,
 // but they weren't added to the SM.
-var ErrNoTLSIdentity = errors.New("cluster requires encryption authentication but TSL/SSL key/cert were not set. " +
+var ErrNoTLSIdentity = errors.New("cluster requires certificate authentication but TLS/SSL key/cert were not set. " +
 	"Use 'sctool cluster update --ssl-user-key-file --ssl-user-cert-file' for adding them")
-
-func (s *Service) loadTLSIdentity(clusterID uuid.UUID) (tls.Certificate, error) {
-	tlsIdentity := secrets.TLSIdentity{
-		ClusterID: clusterID,
-	}
-	err := s.secretsStore.Get(&tlsIdentity)
-	if errors.Is(err, util.ErrNotFound) {
-		return tls.Certificate{}, ErrNoTLSIdentity
-	}
-	if err != nil {
-		return tls.Certificate{}, errors.Wrap(err, "get TLS/SSL identity")
-	}
-
-	keyPair, err := tls.X509KeyPair(tlsIdentity.Cert, tlsIdentity.PrivateKey)
-	if err != nil {
-		return tls.Certificate{}, errors.Wrap(err, "invalid TLS/SSL user key pair")
-	}
-	return keyPair, nil
-}
 
 func (s *Service) notifyChangeListener(ctx context.Context, c Change) error {
 	if s.onChangeListener == nil {

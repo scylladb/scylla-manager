@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/pkg/errors"
+	"github.com/scylladb/scylla-manager/v3/pkg/ping"
 	"github.com/scylladb/scylla-manager/v3/pkg/testutils/testconfig"
 
 	_ "github.com/scylladb/scylla-manager/v3/pkg/testutils"
@@ -18,9 +19,8 @@ import (
 
 func TestPingIntegration(t *testing.T) {
 	config := Config{
-		Addr:                   "http://" + net.JoinHostPort(testconfig.ManagedClusterHost(), "8000"),
-		Timeout:                250 * time.Millisecond,
-		RequiresAuthentication: true,
+		Addr:    "http://" + net.JoinHostPort(testconfig.ManagedClusterHost(), "8000"),
+		Timeout: 250 * time.Millisecond,
 	}
 	if testconfig.IsSSLEnabled() {
 		config.Addr = "https://" + net.JoinHostPort(testconfig.ManagedClusterHost(), "8100")
@@ -41,11 +41,9 @@ func TestPingIntegration(t *testing.T) {
 	})
 
 	t.Run("query", func(t *testing.T) {
-		d, err := QueryPing(context.Background(), config)
-		if err != nil {
-			if errors.Is(err, ErrAlternatorQueryPingNotSupported) {
-				t.Skip(ErrAlternatorQueryPingNotSupported)
-			}
+		// Unknown credentials are rejected only by nodes enforcing authorization
+		d, err := QueryPing(context.Background(), config, "unknown", "unknown")
+		if err != nil && !errors.Is(err, ping.ErrUnauthorised) {
 			t.Error(err)
 		}
 		t.Logf("QueryPing() = %s", d)

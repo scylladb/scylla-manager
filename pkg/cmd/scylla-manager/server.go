@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"net"
 	"net/http"
 	"os"
 	"time"
@@ -325,7 +326,11 @@ func (s *server) tlsConfig(ctx context.Context) (*tls.Config, error) {
 		)
 		cert, err = tls.LoadX509KeyPair(s.config.TLSCertFile, s.config.TLSKeyFile)
 	} else {
-		hosts := []string{s.config.HTTPS}
+		var hosts []string
+		// Wildcard listen address is not a valid certificate host
+		if h, _, err := net.SplitHostPort(s.config.HTTPS); err == nil && h != "" && h != net.IPv4zero.String() && h != net.IPv6zero.String() {
+			hosts = append(hosts, h)
+		}
 		s.logger.Info(ctx, "Generating TLS certificate", "hosts", hosts)
 		cert, err = certutil.GenerateSelfSignedCertificate(hosts)
 	}

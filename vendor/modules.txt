@@ -697,7 +697,6 @@ github.com/scylladb/scylla-manager/v3/pkg/managerclient/table
 ## explicit; go 1.26.10
 github.com/scylladb/scylla-manager/v3/pkg/util
 github.com/scylladb/scylla-manager/v3/pkg/util/certutil
-github.com/scylladb/scylla-manager/v3/pkg/util/cfgutil
 github.com/scylladb/scylla-manager/v3/pkg/util/clipper
 github.com/scylladb/scylla-manager/v3/pkg/util/cpuset
 github.com/scylladb/scylla-manager/v3/pkg/util/duration

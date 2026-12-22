@@ -91,5 +91,7 @@ func director(addr string) func(r *http.Request) {
 		r.Host = addr
 		r.URL.Host = addr
 		r.URL.Scheme = "http"
+		// Agent auth token is not meant for Scylla
+		r.Header.Del("Authorization")
 	}
 }
