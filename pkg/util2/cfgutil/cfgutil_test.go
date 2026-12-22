@@ -3,6 +3,8 @@
 package cfgutil
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -104,6 +106,75 @@ func TestParseYAML(t *testing.T) {
 			}
 			if diff := cmp.Diff(*got, test.Golden); diff != "" {
 				t.Errorf("%s", diff)
+			}
+		})
+	}
+}
+
+func TestParseYAMLZeroStruct(t *testing.T) {
+	t.Parallel()
+
+	type ssl struct {
+		Validate bool   `yaml:"validate"`
+		CertFile string `yaml:"cert_file"`
+	}
+	type result struct {
+		SSL ssl `yaml:"ssl"`
+	}
+	def := result{SSL: ssl{Validate: true}}
+
+	table := []struct {
+		Name   string
+		Input  string
+		Golden result
+	}{
+		{
+			Name:   "missing struct",
+			Input:  "",
+			Golden: def,
+		},
+		{
+			Name:   "null struct",
+			Input:  "ssl:",
+			Golden: def,
+		},
+		{
+			Name:   "empty struct",
+			Input:  "ssl: {}",
+			Golden: def,
+		},
+		{
+			Name:   "zero values only",
+			Input:  "ssl:\n  validate: false",
+			Golden: result{},
+		},
+		{
+			Name:   "zero and non-zero values",
+			Input:  "ssl:\n  validate: false\n  cert_file: ca.crt",
+			Golden: result{SSL: ssl{CertFile: "ca.crt"}},
+		},
+		{
+			Name:   "non-zero values only",
+			Input:  "ssl:\n  cert_file: ca.crt",
+			Golden: result{SSL: ssl{Validate: true, CertFile: "ca.crt"}},
+		},
+	}
+
+	for _, test := range table {
+		t.Run(test.Name, func(t *testing.T) {
+			t.Parallel()
+
+			file := filepath.Join(t.TempDir(), "config.yaml")
+			if err := os.WriteFile(file, []byte(test.Input), 0o600); err != nil {
+				t.Fatal(err)
+			}
+
+			got := def
+			if err := ParseYAML(&got, def, file); err != nil {
+				t.Fatal(err)
+			}
+			if diff := cmp.Diff(test.Golden, got); diff != "" {
+				t.Fatal(diff)
 			}
 		})
 	}
