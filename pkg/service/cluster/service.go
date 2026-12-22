@@ -1056,9 +1056,9 @@ func (s *Service) alternatorCredentials(clusterID uuid.UUID) (aws.CredentialsPro
 	}), nil
 }
 
-// ErrNoTLSIdentity is returned when cluster TSL/SSL key/cert is required to create session,
+// ErrNoTLSIdentity is returned when cluster TLS/SSL key/cert is required to create session,
 // but they weren't added to the SM.
-var ErrNoTLSIdentity = errors.New("cluster requires encryption authentication but TSL/SSL key/cert were not set. " +
+var ErrNoTLSIdentity = errors.New("cluster requires certificate authentication but TLS/SSL key/cert were not set. " +
 	"Use 'sctool cluster update --ssl-user-key-file --ssl-user-cert-file' for adding them")
 
 func (s *Service) notifyChangeListener(ctx context.Context, c Change) error {
