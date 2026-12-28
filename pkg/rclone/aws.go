@@ -18,21 +18,33 @@ import (
 // Returns empty string if region can't be obtained for whatever reason.
 // Fallbacks to IMDSv1 if the session token cannot be obtained.
 func awsRegionFromMetadataAPI() string {
+	region, err := awsRegionFromMetadata()
+	if err != nil {
+		// The agent always registers the s3 provider, also on GCP, Azure and
+		// on-premise machines where this lookup is expected to fail.
+		// Logging it as an error misleads users of other providers.
+		fs.Infof(nil, "Could not get AWS region from instance metadata, "+
+			"this is expected when not running on AWS, set region in the s3 section "+
+			"of the agent config if you back up to S3: %v", err)
+	}
+	return region
+}
+
+func awsRegionFromMetadata() (string, error) {
 	const docURL = "http://169.254.169.254/latest/dynamic/instance-identity/document"
 
 	// Step 1: Request an IMDSv2 session token
 	token, err := awsAPIToken()
 	// fallback to IMDSv1 when error on token retrieval
 	if err != nil {
-		fs.Errorf(nil, "%+v", err)
+		fs.Debugf(nil, "Falling back to IMDSv1: %v", err)
 		token = ""
 	}
 
 	// Step 2: Use the session token to retrieve instance metadata
 	reqMetadata, err := http.NewRequestWithContext(context.Background(), http.MethodGet, docURL, http.NoBody)
 	if err != nil {
-		fs.Errorf(nil, "create metadata request: %+v", err)
-		return ""
+		return "", errors.Wrap(err, "create metadata request")
 	}
 	if token != "" {
 		reqMetadata.Header.Set("X-Aws-Ec2-Metadata-Token", token)
@@ -43,20 +55,22 @@ func awsRegionFromMetadataAPI() string {
 	}
 	resMetadata, err := metadataClient.Do(reqMetadata)
 	if err != nil {
-		fs.Errorf(nil, "IMDSv2 failed to fetch instance identity: %+v", err)
-		return ""
+		return "", errors.Wrap(err, "fetch instance identity")
 	}
 	defer resMetadata.Body.Close()
+
+	if resMetadata.StatusCode != http.StatusOK {
+		return "", errors.Errorf("fetch instance identity: unexpected status %s", resMetadata.Status)
+	}
 
 	metadata := struct {
 		Region string `json:"region"`
 	}{}
 	if err := json.NewDecoder(resMetadata.Body).Decode(&metadata); err != nil {
-		fs.Errorf(nil, "parse instance region: %+v", err)
-		return ""
+		return "", errors.Wrap(err, "parse instance region")
 	}
 
-	return metadata.Region
+	return metadata.Region, nil
 }
 
 func awsAPIToken() (string, error) {
@@ -77,7 +91,7 @@ func awsAPIToken() (string, error) {
 	defer resToken.Body.Close()
 
 	if resToken.StatusCode != http.StatusOK {
-		return "", errors.Wrap(err, "failed to retrieve session token")
+		return "", errors.Errorf("failed to retrieve session token: unexpected status %s", resToken.Status)
 	}
 	token, err := io.ReadAll(resToken.Body)
 	if err != nil {
