@@ -24,10 +24,7 @@ on:
         description: 'For review_requested: the reviewer'
         default: ''
 
-permissions:
-  contents: read
-  pull-requests: write
-  issues: write
+permissions: {}
 
 jobs:
   event:
@@ -40,6 +37,10 @@ jobs:
     needs: event
     if: needs.event.outputs.pr_number != ''
     uses: scylladb/github-automation/.github/workflows/main_pr_events_jira_sync.yml@ac32c8e272f1e66a05724946ec6c087bbc43c19f
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
     with:
       caller_action: ${{ needs.event.outputs.action }}
       pr_number: ${{ needs.event.outputs.pr_number }}
