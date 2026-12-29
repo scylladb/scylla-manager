@@ -58,6 +58,16 @@ func TestBaseURL(t *testing.T) {
 			HTTPS:  "[::0]:54321",
 			Golden: "https://[::1]:54321/api/v1",
 		},
+		{
+			Name:   "compressed IPV6 on all interfaces",
+			HTTPS:  "[::]:54321",
+			Golden: "https://[::1]:54321/api/v1",
+		},
+		{
+			Name:   "expanded IPV6 on all interfaces",
+			HTTPS:  "[0:0:0:0:0:0:0:0]:54321",
+			Golden: "https://[::1]:54321/api/v1",
+		},
 	}
 
 	for i := range table {
