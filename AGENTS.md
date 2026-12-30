@@ -117,10 +117,47 @@ make run-server SSL_ENABLED=<true|false>                                        
 Code should be written with both unit tests and integration tests in mind.
 Integration tests should follow table-driven approach whenever possible,
 have separate setup and test execution stages and focus on comprehensiveness.
+Integration test names must contain `Integration` and their package must be listed
+in `.github/workflows/integration-tests.yaml`, as CI selects them by both.
+Each behavior change should come with a test that fails without it and asserts the changed behavior,
+not only executes the changed code.
+A unit test is also a valid evidence - not every path absolutely needs integration test.
+Failure, retry, pause and resume paths added or changed count as behavior changes of their own.
+When such a test is not possible, acknowledge it and explain why, as for any other decision
+(see the Decisions section).
+A manual run counts as evidence only when it is explicitly described and explained.
 For the changes to be approved, the following checks must pass:
 - make check
 - make unit-test
 - make pkg-integration-test PKG=<service path> RUN=<new test name>
+
+## Decisions
+
+A decision is non-trivial when a reasonable developer could have chosen differently
+and the choice affects behavior, compatibility or resource usage, such as:
+- behavior on failure, retry, pause or resume
+- default values, timeouts and limits
+- Scylla version or feature gating, behavior with older SM agent, SM server or sctool
+- what is kept in SM server memory and whether its size depends on the node, table or cluster
+- using an intensive Scylla node or SM agent API call where a lightweight one exists, or the other way around
+- changes to SM DB schema, REST API, agent config or backup directory layout
+- deviating from the pattern used by the surrounding code
+- cases deliberately left unhandled
+- removing or weakening an existing test or assertion
+- missing test covering changed behavior
+
+Such decisions should be made by the developer - ask instead of choosing silently.
+Ask while planning, in one batch and with a recommendation, and later only for decisions that the plan didn't cover.
+When asking is not possible, choose the recommendation and mark the decision as not confirmed where it is explained.
+Each decision should be explained once, and where depends on the stage of work:
+- planning: in the plan, together with the tests planned for the behavior changes
+- implementation: in the commit message by default, in a code comment when the reader
+  of that line needs it, or in the documentation. Decisions from the plan are explained here too, as the plan is not kept
+- opening a PR: in the PR cover when the decision spans commits. The cover must also answer each point
+  from the "Answer each point" block of `.github/pull_request_template.md`
+
+The explanation should be proportional to the decision: a bigger decision needs to address
+more of the reasons against it.
 
 ## Commit Messages
 
