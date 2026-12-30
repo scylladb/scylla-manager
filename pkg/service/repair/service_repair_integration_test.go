@@ -259,21 +259,6 @@ func (h *repairTestHelper) runningTabletRepairProgress(ctx context.Context) (com
 	return p.ProgressCompleted, p.ProgressTotal, true
 }
 
-func (h *repairTestHelper) assertProgressSuccess() {
-	p, err := h.service.GetProgress(context.Background(), h.ClusterID, h.TaskID, h.RunID)
-	if err != nil {
-		h.T.Fatal(err)
-	}
-
-	Print("And: there are no more errors")
-	if p.Error != 0 {
-		h.T.Fatal("expected", 0, "got", p.Error)
-	}
-	if p.Success != p.TokenRanges {
-		h.T.Fatal("expected", p.TokenRanges, "got", p.Success)
-	}
-}
-
 func (h *repairTestHelper) assertError(wait time.Duration) {
 	h.T.Helper()
 	WaitCond(h.T, func() bool {
@@ -303,22 +288,6 @@ func (h *repairTestHelper) assertProgress(percent int, wait time.Duration) {
 	WaitCond(h.T, func() bool {
 		p, _ := h.progress()
 		return p >= percent
-	}, _interval, wait)
-}
-
-func (h *repairTestHelper) assertProgressFailed(percent int, wait time.Duration) {
-	h.T.Helper()
-	WaitCond(h.T, func() bool {
-		_, f := h.progress()
-		return f >= percent
-	}, _interval, wait)
-}
-
-func (h *repairTestHelper) assertMaxProgress(percent int, wait time.Duration) {
-	h.T.Helper()
-	WaitCond(h.T, func() bool {
-		p, _ := h.progress()
-		return p <= percent
 	}, _interval, wait)
 }
 
@@ -2159,7 +2128,7 @@ func TestServiceRepairIntegration(t *testing.T) {
 	t.Run("ranges batching fallback", func(t *testing.T) {
 		cfg := defaultConfig()
 		cfg.GracefulStopTimeout = 1
-		h := newRepairTestHelper(t, session, defaultConfig())
+		h := newRepairTestHelper(t, session, cfg)
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 

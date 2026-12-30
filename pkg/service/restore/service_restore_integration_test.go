@@ -1390,12 +1390,6 @@ func restoreWithVersions(t *testing.T, target Target, keyspace string, loadCnt, 
 	Print("Restore 3-rd backup with versioned files")
 	target.SnapshotTag = tag3
 
-	if target.RestoreTables {
-		//	grantRestoreTablesPermissions(t, dstH.Client, dstSession, target.Keyspace, user)
-	} else {
-		//	grantRestoreSchemaPermissions(t, dstH.Client, dstSession, user)
-	}
-
 	if err = dstH.service.Restore(ctx, dstH.ClusterID, dstH.TaskID, dstH.RunID, dstH.targetToProperties(target)); err != nil {
 		t.Fatal(err)
 	}
