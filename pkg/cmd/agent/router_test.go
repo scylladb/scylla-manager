@@ -76,6 +76,47 @@ func TestProxyRouting(t *testing.T) {
 	}
 }
 
+func TestProxyDropsAuthToken(t *testing.T) {
+	const token = "token"
+
+	var proxied int
+	stub := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		proxied++
+		if v := r.Header.Get("Authorization"); v != "" {
+			t.Errorf("Proxied %s with Authorization=%q, expected no header", r.URL.Path, v)
+		}
+	}))
+	defer stub.Close()
+
+	host, port, _ := net.SplitHostPort(stub.Listener.Addr().String())
+	c := agent.Config{
+		AuthToken: token,
+		Scylla: agent.ScyllaConfig{
+			PrometheusAddress: host,
+			PrometheusPort:    port,
+			APIAddress:        host,
+			APIPort:           port,
+		},
+	}
+
+	h := newRouter(c, NewAgentMetrics(), nil, nil, log.NewDevelopment())
+
+	paths := []string{"/metrics", "/storage_service/host_id", "/storage_service/tokens/192.168.100.11"}
+	for _, p := range paths {
+		r := httptest.NewRequest(http.MethodGet, p, nil)
+		r.Header.Set("Authorization", "Bearer "+token)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+
+		if w.Code != http.StatusOK {
+			t.Errorf("Response Code=%d expected %d", w.Code, http.StatusOK)
+		}
+	}
+	if proxied != len(paths) {
+		t.Errorf("Proxied %d requests, expected %d", proxied, len(paths))
+	}
+}
+
 func TestCloudMetadataRouting(t *testing.T) {
 	c := agent.Config{}
 	rclone := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
