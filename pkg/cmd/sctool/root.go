@@ -11,7 +11,7 @@ import (
 	"github.com/scylladb/scylla-manager/v3/pkg"
 	"github.com/scylladb/scylla-manager/v3/pkg/command/flag"
 	"github.com/scylladb/scylla-manager/v3/pkg/managerclient"
-	"github.com/scylladb/scylla-manager/v3/pkg/util/cfgutil"
+	"github.com/scylladb/scylla-manager/v3/pkg/util2/cfgutil"
 	"github.com/spf13/cobra"
 )
 
