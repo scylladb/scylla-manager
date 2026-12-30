@@ -193,6 +193,33 @@ Sample mTLS `configuration <https://docs.scylladb.com/manual/stable/reference/co
 
 Other TLS variants can be configured by disabling options like ``ssl.validate`` in ``scylla-manager.yaml`` or ``client_encryption_options.require_client_auth`` in ``scylla.yaml``.
 
+Encryption at rest
+------------------
+
+ScyllaDB Manager stores the credentials of managed clusters in its database as they are.
+This includes ScyllaDB Manager Agent auth tokens, CQL and Alternator credentials, and TLS client keys.
+To protect them on disk, enable `Encryption at Rest <https://docs.scylladb.com/manual/stable/operating-scylla/security/encryption-at-rest.html>`_
+on the ScyllaDB cluster used by ScyllaDB Manager, no matter if it is a local node or a remote cluster.
+Example configuration in ``scylla.yaml``:
+
+.. code-block:: yaml
+
+   # Encrypts tables, including the ScyllaDB Manager keyspace.
+   user_info_encryption:
+     enabled: true
+     key_provider: LocalFileSystemKeyProviderFactory
+     secret_key_file: /etc/scylla/encryption_keys/secret_key
+     cipher_algorithm: AES/CBC/PKCS5Padding
+     secret_key_strength: 256 # Default is 128.
+
+   # Encrypts commit logs and hints, which can hold the same data.
+   system_info_encryption:
+     enabled: true
+     key_provider: LocalFileSystemKeyProviderFactory
+     secret_key_file: /etc/scylla/encryption_keys/system_keys/system_key
+     cipher_algorithm: AES/CBC/PKCS5Padding
+     secret_key_strength: 256 # Default is 128.
+
 Run the scyllamgr_setup script
 ==============================
 
