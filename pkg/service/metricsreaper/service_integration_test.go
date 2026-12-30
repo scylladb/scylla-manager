@@ -101,8 +101,10 @@ type testHelper struct {
 
 // blockedRun allows for controlling the moment when a stopped run ends.
 type blockedRun struct {
-	started chan struct{}
-	release chan struct{}
+	started  chan struct{}
+	released chan struct{}
+	// release can be called many times
+	release func()
 }
 
 func newTestHelper(t *testing.T, session gocqlx.Session) *testHelper {
@@ -264,7 +266,14 @@ func (h *testHelper) reap() {
 // The run doesn't end until it is both stopped and released.
 func (h *testHelper) startBlockedRun(name string) blockedRun {
 	h.t.Helper()
-	b := blockedRun{started: make(chan struct{}), release: make(chan struct{})}
+	released := make(chan struct{})
+	b := blockedRun{
+		started:  make(chan struct{}),
+		released: released,
+		release:  sync.OnceFunc(func() { close(released) }),
+	}
+	// Failed test can't leave the run blocked, as closing the scheduler waits for it
+	h.t.Cleanup(b.release)
 	h.blocked.Store(h.task(name).ID, b)
 	if err := h.sched.StartTask(h.t.Context(), h.task(name)); err != nil {
 		h.t.Fatal(err)
@@ -369,7 +378,7 @@ func (r reportingRunner) Run(ctx context.Context, clusterID, taskID, _ uuid.UUID
 		b := v.(blockedRun)
 		close(b.started)
 		<-ctx.Done()
-		<-b.release
+		<-b.released
 		r.report(clusterID, taskID, properties)
 		return ctx.Err()
 	}
@@ -647,7 +656,7 @@ func TestMetricsReaperOutlivingRunIntegration(t *testing.T) {
 			h.reap()
 			cleaned := h.series()
 
-			close(run.release)
+			run.release()
 			WaitCond(t, func() bool {
 				return slices.ContainsFunc(h.series(), func(s series) bool {
 					return s.metric == tc.reported && s.labels["cluster"] == h.clusterID.String()
