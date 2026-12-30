@@ -115,6 +115,20 @@ func init() {
 	)
 }
 
+// GaugeVecs returns metrics reported by the health check of the given mode.
+func GaugeVecs(m Mode) []*prometheus.GaugeVec {
+	switch m {
+	case CQLMode:
+		return []*prometheus.GaugeVec{cqlStatus, cqlRTT}
+	case RESTMode:
+		return []*prometheus.GaugeVec{restStatus, restRTT}
+	case AlternatorMode:
+		return []*prometheus.GaugeVec{alternatorStatus, alternatorRTT}
+	default:
+		return nil
+	}
+}
+
 func apply(metrics []prometheus.Metric, f func(ls labels, v float64)) {
 	for _, m := range metrics {
 		metric := &dto.Metric{}

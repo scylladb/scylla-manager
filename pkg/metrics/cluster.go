@@ -19,11 +19,15 @@ func NewClusterMetrics() ClusterMetrics {
 	}
 }
 
+func (m ClusterMetrics) all() []prometheus.Collector {
+	return []prometheus.Collector{
+		m.name,
+	}
+}
+
 // MustRegister shall be called to make the metrics visible by prometheus client.
 func (m ClusterMetrics) MustRegister() ClusterMetrics {
-	prometheus.MustRegister(
-		m.name,
-	)
+	prometheus.MustRegister(m.all()...)
 	return m
 }
 

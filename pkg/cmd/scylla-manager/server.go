@@ -22,6 +22,7 @@ import (
 	"github.com/scylladb/scylla-manager/v3/pkg/service/cluster"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/configcache"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/healthcheck"
+	"github.com/scylladb/scylla-manager/v3/pkg/service/metricsreaper"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/one2onerestore"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/repair"
 	"github.com/scylladb/scylla-manager/v3/pkg/service/restore"
@@ -46,6 +47,7 @@ type server struct {
 	one2OneRestoreSvc one2onerestore.Servicer
 	repairSvc         *repair.Service
 	schedSvc          *scheduler.Service
+	metricsReaperSvc  *metricsreaper.Service
 	configCacheSvc    configcache.ConfigCacher
 
 	httpServer       *http.Server
@@ -74,10 +76,21 @@ func newServer(c config.Config, logger log.Logger) (*server, error) {
 func (s *server) makeServices(ctx context.Context) error {
 	var err error
 
+	// Reaper needs access to all metrics labeled with the cluster
+	m := metricsreaper.Metrics{
+		Cluster:        metrics.NewClusterMetrics().MustRegister(),
+		Scheduler:      metrics.NewSchedulerMetrics().MustRegister(),
+		Backup:         metrics.NewBackupMetrics().MustRegister(),
+		Repair:         metrics.NewRepairMetrics().MustRegister(),
+		TabletRepair:   metrics.NewTabletRepairMetrics().MustRegister(),
+		Restore:        metrics.NewRestoreMetrics().MustRegister(),
+		One2OneRestore: metrics.NewOne2OneRestoreMetrics().MustRegister(),
+	}
+
 	drawerStore := store.NewTableStore(s.session, table.Drawer)
 	secretsStore := store.NewTableStore(s.session, table.Secrets)
 
-	s.clusterSvc, err = cluster.NewService(s.session, metrics.NewClusterMetrics().MustRegister(), secretsStore, s.config.TimeoutConfig,
+	s.clusterSvc, err = cluster.NewService(s.session, m.Cluster, secretsStore, s.config.TimeoutConfig,
 		s.config.ClientCacheTimeout, s.logger.Named("cluster"))
 	if err != nil {
 		return errors.Wrapf(err, "cluster service")
@@ -103,8 +116,8 @@ func (s *server) makeServices(ctx context.Context) error {
 	s.repairSvc, err = repair.NewService(
 		s.session,
 		s.config.Repair,
-		metrics.NewRepairMetrics().MustRegister(),
-		metrics.NewTabletRepairMetrics().MustRegister(),
+		m.Repair,
+		m.TabletRepair,
 		s.clusterSvc.Client,
 		s.clusterSvc.GetSession,
 		s.configCacheSvc,
@@ -121,7 +134,7 @@ func (s *server) makeServices(ctx context.Context) error {
 	s.backupSvc, err = backup.NewService(
 		s.session,
 		s.config.Backup,
-		metrics.NewBackupMetrics().MustRegister(),
+		m.Backup,
 		s.clusterSvc.GetClusterName,
 		s.clusterSvc.Client,
 		s.clusterSvc.GetSession,
@@ -138,7 +151,7 @@ func (s *server) makeServices(ctx context.Context) error {
 		s.repairSvc,
 		s.session,
 		s.config.Restore,
-		metrics.NewRestoreMetrics().MustRegister(),
+		m.Restore,
 		s.clusterSvc.Client,
 		s.clusterSvc.GetSession,
 		s.clusterSvc.GetAlternatorClient,
@@ -156,7 +169,7 @@ func (s *server) makeServices(ctx context.Context) error {
 		s.clusterSvc.GetSession,
 		s.configCacheSvc,
 		s.logger.Named("one2onerestore"),
-		metrics.NewOne2OneRestoreMetrics().MustRegister(),
+		m.One2OneRestore,
 	)
 	if err != nil {
 		return errors.Wrapf(err, "one2onerestore service")
@@ -164,7 +177,7 @@ func (s *server) makeServices(ctx context.Context) error {
 
 	s.schedSvc, err = scheduler.NewService(
 		s.session,
-		metrics.NewSchedulerMetrics().MustRegister(),
+		m.Scheduler,
 		drawerStore,
 		s.logger.Named("scheduler"),
 	)
@@ -198,6 +211,9 @@ func (s *server) makeServices(ctx context.Context) error {
 
 	// Perform additional cleanup when suspending cluster with no continue
 	s.schedSvc.SetTaskCleaner(scheduler.BackupTask, s.backupSvc.DeleteLocalSnapshots)
+
+	s.metricsReaperSvc = metricsreaper.NewService(m, s.clusterSvc, s.schedSvc, metricsreaper.DefaultInterval,
+		s.logger.Named("metricsreaper"))
 
 	return nil
 }
@@ -379,6 +395,7 @@ func (s *server) startServices(ctx context.Context) error {
 	}
 
 	s.startConfigCacheSvcAsync(ctx)
+	go s.metricsReaperSvc.Run(ctx)
 
 	return nil
 }
