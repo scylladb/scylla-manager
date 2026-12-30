@@ -137,3 +137,27 @@ func TestParseConfig(t *testing.T) {
 		})
 	}
 }
+
+func TestObfuscate(t *testing.T) {
+	const secret = "credential-value"
+
+	c := agent.DefaultConfig()
+	c.AuthToken = secret
+	c.S3.AccessKeyID = secret
+	c.S3.SecretAccessKey = secret
+	c.S3.SseCustomerKey = secret
+	c.S3.SessionToken = secret
+	c.GCS.Token = secret
+	c.GCS.ClientSecret = secret
+	c.GCS.ServiceAccountCredentials = secret
+	c.Azure.Key = secret
+	c.Azure.SasUrl = secret
+
+	buf := bytes.Buffer{}
+	if err := yaml.NewEncoder(&buf).Encode(agent.Obfuscate(c)); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), secret) {
+		t.Fatalf("Secret not obfuscated in %s", buf.String())
+	}
+}
