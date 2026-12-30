@@ -9,7 +9,6 @@ import (
 
 // baseURL returns Scylla Manager base URL based on config.
 func baseURL(http, https string) string {
-	const ipv4Zero, ipv6Zero1, ipv6Zero2 = "0.0.0.0", "::0", "::"
 	const ipv4Localhost, ipv6Localhost = "127.0.0.1", "::1"
 
 	var addr, scheme string
@@ -27,13 +26,14 @@ func baseURL(http, https string) string {
 		return ""
 	}
 
-	switch host {
-	case "":
+	ip := net.ParseIP(host)
+	switch {
+	case host == "":
 		host = ipv4Localhost
-	case ipv6Zero1, ipv6Zero2:
+	case ip.IsUnspecified() && ip.To4() != nil:
+		host = ipv4Localhost
+	case ip.IsUnspecified():
 		host = ipv6Localhost
-	case ipv4Zero:
-		host = ipv4Localhost
 	}
 
 	return (&url.URL{

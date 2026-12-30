@@ -88,6 +88,42 @@ func TestNodeInfoCQLAddr(t *testing.T) {
 			ClusterDisableSSL: false,
 			GoldenAddress:     net.JoinHostPort(fallback, "1234"),
 		},
+		{
+			Name: "Fallback is returned when RPC Address is compressed IPv6 zero",
+			NodeInfo: &scyllaclient.NodeInfo{
+				NativeTransportPort: "1234",
+				RPCAddress:          "::",
+			},
+			ClusterDisableSSL: false,
+			GoldenAddress:     net.JoinHostPort(fallback, "1234"),
+		},
+		{
+			Name: "Fallback is returned when RPC Address is expanded IPv6 zero",
+			NodeInfo: &scyllaclient.NodeInfo{
+				NativeTransportPort: "1234",
+				RPCAddress:          "0:0:0:0:0:0:0:0",
+			},
+			ClusterDisableSSL: false,
+			GoldenAddress:     net.JoinHostPort(fallback, "1234"),
+		},
+		{
+			Name: "Fallback is returned when Listen Address is compressed IPv6 zero",
+			NodeInfo: &scyllaclient.NodeInfo{
+				NativeTransportPort: "1234",
+				ListenAddress:       "::",
+			},
+			ClusterDisableSSL: false,
+			GoldenAddress:     net.JoinHostPort(fallback, "1234"),
+		},
+		{
+			Name: "Fallback is returned when Listen Address is expanded IPv6 zero",
+			NodeInfo: &scyllaclient.NodeInfo{
+				NativeTransportPort: "1234",
+				ListenAddress:       "0:0:0:0:0:0:0:0",
+			},
+			ClusterDisableSSL: false,
+			GoldenAddress:     net.JoinHostPort(fallback, "1234"),
+		},
 	}
 
 	for i := range table {
@@ -217,6 +253,41 @@ func TestNodeInfoCQLSSLAddr(t *testing.T) {
 			addr := test.NodeInfo.CQLAddr(fallback, test.ClusterDisableSSL)
 			if addr != test.GoldenAddress {
 				t.Errorf("expected %s address, got %s", test.GoldenAddress, addr)
+			}
+		})
+	}
+}
+
+func TestNodeInfoAlternatorAddr(t *testing.T) {
+	t.Parallel()
+
+	const fallback = "192.168.1.1"
+
+	table := []struct {
+		Name    string
+		Address string
+		Golden  string
+	}{
+		{Name: "IPv4", Address: "1.2.3.4", Golden: "http://1.2.3.4:8000"},
+		{Name: "IPv6", Address: "2001:db8::1", Golden: "http://[2001:db8::1]:8000"},
+		{Name: "hostname", Address: "node.example.com", Golden: "http://node.example.com:8000"},
+		{Name: "empty", Address: "", Golden: "http://192.168.1.1:8000"},
+		{Name: "IPv4 zero", Address: "0.0.0.0", Golden: "http://192.168.1.1:8000"},
+		{Name: "IPv6 zero", Address: "::0", Golden: "http://192.168.1.1:8000"},
+		{Name: "compressed IPv6 zero", Address: "::", Golden: "http://192.168.1.1:8000"},
+		{Name: "expanded IPv6 zero", Address: "0:0:0:0:0:0:0:0", Golden: "http://192.168.1.1:8000"},
+	}
+
+	for _, test := range table {
+		t.Run(test.Name, func(t *testing.T) {
+			t.Parallel()
+
+			ni := &scyllaclient.NodeInfo{
+				AlternatorAddress: test.Address,
+				AlternatorPort:    "8000",
+			}
+			if addr := ni.AlternatorAddr(fallback); addr != test.Golden {
+				t.Errorf("expected %s address, got %s", test.Golden, addr)
 			}
 		})
 	}

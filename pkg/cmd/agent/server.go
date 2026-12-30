@@ -207,7 +207,7 @@ func (s *server) tlsConfig(ctx context.Context) (*tls.Config, error) {
 	} else {
 		hosts := strset.New()
 		for _, h := range []string{s.config.Scylla.BroadcastRPCAddress, s.config.Scylla.RPCAddress, s.config.Scylla.ListenAddress} {
-			if h != "" && h != net.IPv4zero.String() && h != net.IPv4zero.String() {
+			if h != "" && !net.ParseIP(h).IsUnspecified() {
 				hosts.Add(h)
 			}
 		}

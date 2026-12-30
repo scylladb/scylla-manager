@@ -101,18 +101,16 @@ func (ni *NodeInfo) CQLAddr(fallback string, clusterTLSAddrDisabled bool) string
 }
 
 func (ni *NodeInfo) cqlListenAddr(fallback string) string {
-	const ipv4Zero, ipv6Zero = "0.0.0.0", "::0"
-
 	if ni.BroadcastRPCAddress != "" {
 		return ni.BroadcastRPCAddress
 	}
 	if ni.RPCAddress != "" {
-		if ni.RPCAddress == ipv4Zero || ni.RPCAddress == ipv6Zero {
+		if net.ParseIP(ni.RPCAddress).IsUnspecified() {
 			return fallback
 		}
 		return ni.RPCAddress
 	}
-	if ni.ListenAddress == ipv4Zero || ni.ListenAddress == ipv6Zero {
+	if net.ParseIP(ni.ListenAddress).IsUnspecified() {
 		return fallback
 	}
 
@@ -145,8 +143,6 @@ func (ni *NodeInfo) AlternatorEncryptionEnabled() bool {
 // HTTPS port has preference over HTTP.
 // `fallback` argument is used in case alternator_addresses is zero address.
 func (ni *NodeInfo) AlternatorAddr(fallback string) string {
-	const ipv4Zero, ipv6Zero = "0.0.0.0", "::0"
-
 	u := url.URL{
 		Scheme: "http",
 	}
@@ -157,7 +153,7 @@ func (ni *NodeInfo) AlternatorAddr(fallback string) string {
 		u.Scheme = "https"
 	}
 	if ni.AlternatorAddress != "" {
-		if ni.AlternatorAddress == ipv4Zero || ni.AlternatorAddress == ipv6Zero {
+		if net.ParseIP(ni.AlternatorAddress).IsUnspecified() {
 			u.Host = net.JoinHostPort(fallback, port)
 		} else {
 			u.Host = net.JoinHostPort(ni.AlternatorAddress, port)
