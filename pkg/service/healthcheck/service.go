@@ -290,21 +290,15 @@ func (s *Service) parallelAlternatorPingFunc(ctx context.Context, clusterID uuid
 
 // pingAlternator sends ping probe and returns RTT.
 // When Alternator frontend is disabled, it returns 0 and nil error.
-func (s *Service) pingAlternator(ctx context.Context, _ uuid.UUID, host string, timeout time.Duration, ni configcache.NodeConfig) (rtt time.Duration, err error) {
+func (s *Service) pingAlternator(ctx context.Context, clusterID uuid.UUID, host string, timeout time.Duration, ni configcache.NodeConfig) (rtt time.Duration, err error) {
 	if !ni.AlternatorEnabled() {
 		return 0, nil
 	}
 
 	addr := ni.AlternatorAddr(host)
 	config := dynamoping.Config{
-		Addr:                   addr,
-		Timeout:                timeout,
-		RequiresAuthentication: ni.AlternatorEnforceAuthorization,
-	}
-
-	pingFunc := dynamoping.SimplePing
-	if !config.RequiresAuthentication {
-		pingFunc = dynamoping.QueryPing
+		Addr:    addr,
+		Timeout: timeout,
 	}
 
 	tlsConfig := ni.AlternatorTLSConfig()
@@ -312,7 +306,10 @@ func (s *Service) pingAlternator(ctx context.Context, _ uuid.UUID, host string, 
 		config.TLSConfig = tlsConfig.Clone()
 	}
 
-	return pingFunc(ctx, config)
+	if c := s.alternatorCreds(ctx, clusterID); c != nil {
+		return dynamoping.QueryPing(ctx, config, c.AccessKeyID, c.SecretAccessKey)
+	}
+	return dynamoping.SimplePing(ctx, config)
 }
 
 func (s *Service) decorateNodeStatus(status *NodeStatus, ni configcache.NodeConfig) {
@@ -383,4 +380,18 @@ func (s *Service) cqlCreds(ctx context.Context, clusterID uuid.UUID) *secrets.CQ
 		}
 	}
 	return cqlCreds
+}
+
+func (s *Service) alternatorCreds(ctx context.Context, clusterID uuid.UUID) *secrets.AlternatorCreds {
+	alternatorCreds := &secrets.AlternatorCreds{
+		ClusterID: clusterID,
+	}
+	err := s.secretsStore.Get(alternatorCreds)
+	if err != nil {
+		alternatorCreds = nil
+		if !errors.Is(err, util.ErrNotFound) {
+			s.logger.Error(ctx, "Failed to load Alternator credentials from secrets store", "cluster_id", clusterID, "error", err)
+		}
+	}
+	return alternatorCreds
 }

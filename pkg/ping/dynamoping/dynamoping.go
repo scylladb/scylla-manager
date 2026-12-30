@@ -7,11 +7,11 @@ import (
 	"crypto/tls"
 	"io"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/smithy-go"
 	"github.com/pkg/errors"
 	"github.com/scylladb/scylla-manager/v3/pkg/ping"
 	"github.com/scylladb/scylla-manager/v3/pkg/util/timeutc"
@@ -20,10 +20,9 @@ import (
 // Config specifies the ping configuration, note that timeout is mandatory and
 // zero timeout will result in errors.
 type Config struct {
-	Addr                   string
-	RequiresAuthentication bool
-	Timeout                time.Duration
-	TLSConfig              *tls.Config
+	Addr      string
+	Timeout   time.Duration
+	TLSConfig *tls.Config
 }
 
 // SimplePing sends GET request to alternator port and expects 200 response code.
@@ -62,36 +61,19 @@ func SimplePing(ctx context.Context, config Config) (rtt time.Duration, err erro
 	return 0, nil
 }
 
-var unauthorisedMessage = []string{
-	"User not found",
-	"The security token included in the request is invalid.",
-}
-
-// ErrAlternatorQueryPingNotSupported is returned when alternator query ping is executed,
-// but managed cluster enforces alternator authentication.
-// See #4036 for more details.
-var ErrAlternatorQueryPingNotSupported = errors.New("ScyllaDB Manager does not support alternator query ping when authentication is enforced")
-
-// QueryPing checks if host is available, it returns RTT and error. Special errors
-// are ErrTimeout and ErrUnauthorised. Ping is based on executing
-// a real query.
-func QueryPing(ctx context.Context, config Config) (rtt time.Duration, err error) {
-	if config.RequiresAuthentication {
-		return 0, ErrAlternatorQueryPingNotSupported
-	}
-
+// QueryPing checks if host is available and accepts the credentials,
+// it returns RTT and error. Special errors are ErrTimeout and ErrUnauthorised.
+// Ping is based on listing tables, which requires authentication,
+// but does not require any permissions.
+func QueryPing(ctx context.Context, config Config, accessKeyID, secretAccessKey string) (rtt time.Duration, err error) {
 	t := timeutc.Now()
 	defer func() {
 		rtt = timeutc.Since(t)
+		var apiErr smithy.APIError
 		if rtt >= config.Timeout {
 			err = ping.ErrTimeout
-		} else if err != nil {
-			for _, m := range unauthorisedMessage {
-				if strings.Contains(err.Error(), m) {
-					err = ping.ErrUnauthorised
-					break
-				}
-			}
+		} else if errors.As(err, &apiErr) && apiErr.ErrorCode() == unrecognizedClientCode {
+			err = ping.ErrUnauthorised
 		}
 	}()
 
@@ -99,17 +81,20 @@ func QueryPing(ctx context.Context, config Config) (rtt time.Duration, err error
 		BaseEndpoint: aws.String(config.Addr),
 		Region:       "scylla",
 		HTTPClient:   httpClient(config),
-		Credentials:  aws.AnonymousCredentials{},
+		Credentials: aws.CredentialsProviderFunc(func(context.Context) (aws.Credentials, error) {
+			return aws.Credentials{
+				AccessKeyID:     accessKeyID,
+				SecretAccessKey: secretAccessKey,
+			}, nil
+		}),
 	}
 	client := dynamodb.NewFromConfig(awsCfg)
 
 	ctx, cancel := context.WithDeadline(ctx, t.Add(config.Timeout))
 	defer cancel()
 
-	const tableName = ".scylla.alternator.system_schema.tables"
-	_, err = client.Scan(ctx, &dynamodb.ScanInput{
-		TableName: aws.String(tableName),
-		Limit:     aws.Int32(1),
+	_, err = client.ListTables(ctx, &dynamodb.ListTablesInput{
+		Limit: aws.Int32(1),
 	})
 	if err != nil {
 		return 0, err
@@ -117,6 +102,9 @@ func QueryPing(ctx context.Context, config Config) (rtt time.Duration, err error
 
 	return 0, nil
 }
+
+// unrecognizedClientCode is returned on unknown access key ID or wrong secret access key.
+const unrecognizedClientCode = "UnrecognizedClientException"
 
 func httpClient(config Config) *http.Client {
 	// Disable keepalive to kill idle connections immediately.
