@@ -344,8 +344,8 @@ github.com/scylladb/rclone v1.54.0-patched-2 h1:QA3xAiaDlP+KKaN+/wk/9I/1x2x+Dm0v
 github.com/scylladb/rclone v1.54.0-patched-2/go.mod h1:zD5R3V3oc9XCuQ91jP5G7kwp6PWHNuH9f7tPvJDJttk=
 github.com/scylladb/scylla-manager/backupspec v1.1.1-0.20261124095617-b3eb35c1a5f2 h1:4px1eE8ahgbA7deHbQJfdLtTy4bf4vG+ianxB5tAxs4=
 github.com/scylladb/scylla-manager/backupspec v1.1.1-0.20261124095617-b3eb35c1a5f2/go.mod h1:YcwR2f08C6OZKAAMf6tfokcuuRIedSni6Tv+c/jW+uQ=
-github.com/scylladb/scylla-manager/v3/pkg/managerclient v0.0.0-20261126123527-866bd7c162cd h1:pJLay756dc0/4iRiqF8zIf8dqByM4vtr79sQhZsSW7Q=
-github.com/scylladb/scylla-manager/v3/pkg/managerclient v0.0.0-20261126123527-866bd7c162cd/go.mod h1:m049y0yM6BK5tDGu98j8rllMYMg3VrCabpAykYDzAuU=
+github.com/scylladb/scylla-manager/v3/pkg/managerclient v0.0.0-20261209161210-3df2060af010 h1:q7U9yXEX0RbZI5OjvOCC3t3ubm7Au1dzomC37wiKj5E=
+github.com/scylladb/scylla-manager/v3/pkg/managerclient v0.0.0-20261209161210-3df2060af010/go.mod h1:m049y0yM6BK5tDGu98j8rllMYMg3VrCabpAykYDzAuU=
 github.com/scylladb/scylla-manager/v3/pkg/util v0.0.0-20261204135321-98da3996354f h1:Hj7wk7Dp3umWg0UhXWxfHzLHU7yU0VYLW45pBNAZJQc=
 github.com/scylladb/scylla-manager/v3/pkg/util v0.0.0-20261204135321-98da3996354f/go.mod h1:sQoV3mODZkfbatBxqGIQskRgJgw/W8EmNZrQ8JOl20M=
 github.com/scylladb/scylla-manager/v3/swagger v0.0.0-20261126123527-866bd7c162cd h1:zb/iWV/N5MUysPZoicTM6dc/9u20baOwOmqs8Pd6k7Q=
