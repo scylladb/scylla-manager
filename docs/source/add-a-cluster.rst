@@ -102,3 +102,23 @@ Add a Cluster
       │ UN │ UP (17ms)  │ UP (5ms)  │ UP (7ms)  │ 10.0.196.204  │ 2m1s   │ 4    │ 15.43GiB │ 4.1.0  │ 3.0.0    │ bde4581a-b25e-49fc-8cd9-1651d7683f80 │
       │ UN │ UP (10ms)  │ UP (4ms)  │ UP (5ms)  │ 10.0.66.115   │ 2m1s   │ 4    │ 15.43GiB │ 4.1.0  │ 3.0.0    │ 918a52aa-cc42-43a4-a499-f7b1ccb53b18 │
       ╰────┴────────────┴───────────┴───────────┴───────────────┴────────┴──────┴──────────┴────────┴──────────┴──────────────────────────────────────╯
+
+.. _cluster-authentication-and-encryption:
+
+Authentication and encryption
+=============================
+
+CQL
+---
+
+ScyllaDB Manager works with any ScyllaDB ``authenticator``. It uses whatever was registered with the cluster:
+
+* CQL credentials (``--username`` and ``--password``) are sent whenever a node asks for them.
+  This is the case for ``PasswordAuthenticator``, ``SaslauthdAuthenticator``, ``TransitionalAuthenticator`` and ``CertificateOrPasswordAuthenticator``.
+* TLS client certificate (``--ssl-user-cert-file`` and ``--ssl-user-key-file``) is presented whenever a node requests it,
+  so when ``client_encryption_options.require_client_auth`` is set to ``true`` or ``optional`` in ``scylla.yaml``.
+  It is needed for ``CertificateAuthenticator`` and can be used with ``CertificateOrPasswordAuthenticator``.
+
+.. note::
+   With ``CertificateOrPasswordAuthenticator``, a presented client certificate is used instead of the CQL credentials.
+   Register it only if it maps to a role (see ``auth_certificate_role_queries`` in ``scylla.yaml``).

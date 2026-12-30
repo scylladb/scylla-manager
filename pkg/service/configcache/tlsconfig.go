@@ -23,20 +23,14 @@ type TLSConfigWithAddress struct {
 func newCQLTLSConfigIfEnabled(c *cluster.Cluster, nodeInfo *scyllaclient.NodeInfo, secretsStore store.Store,
 	host string,
 ) (*TLSConfigWithAddress, error) {
-	cqlTLSEnabled, cqlClientCertAuth := nodeInfo.CQLTLSEnabled()
+	cqlTLSEnabled, _ := nodeInfo.CQLTLSEnabled()
 	if !cqlTLSEnabled || c.ForceTLSDisabled {
 		return nil, nil // nolint: nilnil
 	}
 	cqlAddress := nodeInfo.CQLAddr(host, c.ForceTLSDisabled || c.ForceNonSSLSessionPort)
-	tlsConfig := &tls.Config{
-		InsecureSkipVerify: true,
-	}
-	if cqlClientCertAuth {
-		cert, err := prepareCertificates(c, secretsStore)
-		if err != nil {
-			return nil, errors.Wrap(err, "unable to create TLS configuration for CQL session")
-		}
-		tlsConfig.Certificates = []tls.Certificate{cert}
+	tlsConfig, err := cluster.CQLTLSConfig(secretsStore, c.ID)
+	if err != nil {
+		return nil, errors.Wrap(err, "unable to create TLS configuration for CQL session")
 	}
 	return &TLSConfigWithAddress{
 		Address: cqlAddress,
